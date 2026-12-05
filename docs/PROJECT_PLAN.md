@@ -82,6 +82,8 @@ Done. See `docs/DATA_PROVENANCE.md`, `docs/data_acquisition_log.md` and `reports
 - Leakage: a perturbation test corrupts all data newer than t-2 and confirms no feature changes.
 - Weather was left out of version 1: it would need weather forecasts at prediction time. Listed as future work.
 
+**Forecast horizon (decided 2026-12-05):** day ahead only. A 2 to 7 day outlook (one direct model per horizon) is deferred and listed as future work.
+
 ### Phase 4: Modelling and tuning (~3 h)
 - **Split:** chronological. Train → validation via `TimeSeriesSplit` (expanding window); the **last 12 months
   are the final test set**, touched once.
