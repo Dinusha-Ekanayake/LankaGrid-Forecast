@@ -46,8 +46,8 @@ python scripts/fetch_pucsl_data.py --dispatch-sample   # download (resumable)
 python scripts/verify_pucsl_data.py                    # checks + tidy tables + report
 ```
 
-- **Exact bytes kept:** each response is saved exactly as received, gzip-compressed, in
-  `data/raw/pucsl/<endpoint>/<from>_<to>.json.gz`.
+- **Exact bytes kept:** each response is saved exactly as received, as a plain JSON file you can open
+  directly, in `data/raw/pucsl/<endpoint>/<from>_<to>.json`.
 - **Manifest:** `data/raw/pucsl/MANIFEST.csv` has one row per request: UTC time, endpoint, date range, full
   URL, HTTP status, byte count, **SHA-256 of the uncompressed response**, record count, file path and note.
   Rows are never deleted. Superseded files and client bugs are marked in the `note` column.

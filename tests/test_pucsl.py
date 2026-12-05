@@ -1,5 +1,4 @@
 import csv
-import gzip
 import sys
 from datetime import date
 from pathlib import Path
@@ -78,7 +77,7 @@ def test_fetch_range_archives_exact_bytes_and_logs_sha256(tmp_path):
     paths = client.fetch_range("api/daily-generation-statistics",
                                date(2024, 6, 1), date(2024, 6, 30), {"dateAggregation": "day"})
     assert len(paths) == 1
-    body = gzip.decompress(paths[0].read_bytes())
+    body = paths[0].read_bytes()
     rows = list(csv.DictReader(client.manifest_path.open(encoding="utf-8")))
     assert rows[0]["sha256"] == pucsl.sha256_hex(body)
     assert rows[0]["records"] == "2" and rows[0]["http_status"] == "200"
@@ -89,7 +88,7 @@ def test_fetch_range_splits_on_server_error_and_logs_failure(tmp_path):
     session = FakeSession(max_days=2)
     client = make_client(tmp_path, session)
     paths = client.fetch_range("api/actual-system-dispatch", date(2024, 1, 1), date(2024, 1, 4))
-    assert [p.name for p in paths] == ["2024-01-01_2024-01-02.json.gz", "2024-01-03_2024-01-04.json.gz"]
+    assert [p.name for p in paths] == ["2024-01-01_2024-01-02.json", "2024-01-03_2024-01-04.json"]
     rows = list(csv.DictReader(client.manifest_path.open(encoding="utf-8")))
     assert rows[0]["http_status"] == "500" and "splitting" in rows[0]["note"]
     # 4-day request is retried MAX_ATTEMPTS times, then two successful halves
@@ -102,7 +101,7 @@ def test_fetch_range_exclusive_end_sends_next_day(tmp_path):
     paths = client.fetch_range("api/actual-system-dispatch", date(2024, 6, 1), date(2024, 6, 3),
                                {"dateAggregation": "15min"}, exclusive_end=True)
     assert "from=2024-06-01&to=2024-06-04" in session.urls[0]
-    assert paths[0].name == "2024-06-01_2024-06-03.json.gz"
+    assert paths[0].name == "2024-06-01_2024-06-03.json"
 
 
 def test_fetch_range_is_resumable(tmp_path):

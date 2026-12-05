@@ -3,14 +3,13 @@
 Source: Public Utilities Commission of Sri Lanka (PUCSL), https://gendata.pucsl.gov.lk
 (linked as "Data Portal" from the official site https://www.pucsl.gov.lk).
 
-Every response is stored byte-for-byte as received (gzip-compressed on disk), hashed
-with SHA-256 over the uncompressed bytes, and recorded in a manifest so that any
+Every response is stored byte-for-byte as received (plain .json files you can open directly),
+hashed with SHA-256, and recorded in a manifest so that any
 downstream number can be traced back to an exact official API response.
 """
 from __future__ import annotations
 
 import csv
-import gzip
 import hashlib
 import json
 import logging
@@ -147,7 +146,7 @@ class PucslClient:
             stem = f"{start.isoformat()}_{end.isoformat()}"
         else:
             stem = f"snapshot_{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}"
-        return self.raw_dir / name / f"{stem}.json.gz"
+        return self.raw_dir / name / f"{stem}.json"
 
     def already_archived(self, endpoint: str, start: date, end: date) -> bool:
         return self.archive_path(endpoint, start, end).exists()
@@ -177,9 +176,7 @@ class PucslClient:
 
     def save(self, path: Path, body: bytes) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
-        # mtime=0 keeps the .gz byte-identical for identical responses.
-        with path.open("wb") as fh, gzip.GzipFile(filename="", mode="wb", fileobj=fh, mtime=0) as gz:
-            gz.write(body)
+        path.write_bytes(body)
 
     # ---- high-level fetches -------------------------------------------------------
     def fetch_snapshot(self, endpoint: str) -> Path | None:

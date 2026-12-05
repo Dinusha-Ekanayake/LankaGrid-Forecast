@@ -6,7 +6,7 @@ Usage (from the repo root):
     python scripts/fetch_pucsl_data.py --dispatch-full      # all 15-min dispatch (several hours)
 
 Outputs:
-    data/raw/pucsl/<endpoint>/<from>_<to>.json.gz   exact API responses (gzip)
+    data/raw/pucsl/<endpoint>/<from>_<to>.json      exact API responses
     data/raw/pucsl/MANIFEST.csv                      one row per request: URL, status, SHA-256 ...
     logs/pucsl_fetch.log                             full request log
 

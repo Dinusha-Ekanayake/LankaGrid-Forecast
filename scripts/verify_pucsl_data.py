@@ -16,7 +16,6 @@ Outputs:
 from __future__ import annotations
 
 import csv
-import gzip
 import json
 import logging
 import sys
@@ -44,8 +43,8 @@ FIRM_TOL_PCT = 5.0
 log = logging.getLogger("verify")
 
 
-def load_json_gz(path: Path) -> list[dict]:
-    return json.loads(gzip.decompress(path.read_bytes()))["data"]
+def load_json(path: Path) -> list[dict]:
+    return json.loads(path.read_bytes())["data"]
 
 
 def check_integrity() -> tuple[int, list[str]]:
@@ -53,7 +52,7 @@ def check_integrity() -> tuple[int, list[str]]:
     saved = [r for r in rows if r["file"]]
     problems = []
     for r in saved:
-        body = gzip.decompress((RAW / r["file"]).read_bytes())
+        body = (RAW / r["file"]).read_bytes()
         if sha256_hex(body) != r["sha256"]:
             problems.append(r["file"])
     failed = [f"{r['endpoint']} {r['date_from']}..{r['date_to']} status={r['http_status']} ({r['note']})"
@@ -64,11 +63,11 @@ def check_integrity() -> tuple[int, list[str]]:
 
 
 def latest_snapshot(name: str) -> Path:
-    return sorted((PUCSL / name).glob("snapshot_*.json.gz"))[-1]
+    return sorted((PUCSL / name).glob("snapshot_*.json"))[-1]
 
 
 def load_plants() -> pd.DataFrame:
-    plants = load_json_gz(latest_snapshot("metadata__power-plants"))
+    plants = load_json(latest_snapshot("metadata__power-plants"))
     return pd.DataFrame([{
         "plant_id": p["id"], "plant_name": p["name"],
         "energy_type": p["powerPlantComplex"]["energyType"]["name"],
@@ -77,7 +76,7 @@ def load_plants() -> pd.DataFrame:
 
 
 def load_daily_stats(plants: pd.DataFrame) -> pd.DataFrame:
-    frames = [pd.DataFrame(load_json_gz(p)) for p in sorted((PUCSL / "daily-generation-statistics").glob("*.json.gz"))]
+    frames = [pd.DataFrame(load_json(p)) for p in sorted((PUCSL / "daily-generation-statistics").glob("*.json"))]
     df = pd.concat([f for f in frames if not f.empty], ignore_index=True)
     df["date"] = pd.to_datetime(df["reportDate"], utc=True).dt.tz_convert(LOCAL_TZ).dt.date
     df = df.rename(columns={"powerPlantId": "plant_id", "dailyTotalEnergyInMwh": "energy_mwh",
@@ -88,10 +87,10 @@ def load_daily_stats(plants: pd.DataFrame) -> pd.DataFrame:
 
 
 def load_dispatch() -> pd.DataFrame:
-    files = sorted((PUCSL / "actual-system-dispatch").glob("*.json.gz"))
+    files = sorted((PUCSL / "actual-system-dispatch").glob("*.json"))
     if not files:
         return pd.DataFrame()
-    df = pd.concat([pd.DataFrame(load_json_gz(p)) for p in files], ignore_index=True)
+    df = pd.concat([pd.DataFrame(load_json(p)) for p in files], ignore_index=True)
     df = df.drop_duplicates(["reportTimestamp", "powerPlantId"])
     df["ts"] = pd.to_datetime(df["reportTimestamp"], utc=True)
     return df
