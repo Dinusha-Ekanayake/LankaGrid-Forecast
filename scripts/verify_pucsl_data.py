@@ -127,14 +127,15 @@ def main() -> int:
     daily = load_daily_stats(plants)
     unknown = sorted(daily.loc[daily["plant_name"].isna(), "plant_id"].unique())
     INTERIM.mkdir(parents=True, exist_ok=True)
-    daily.sort_values(["date", "plant_id"]).to_csv(INTERIM / "pucsl_daily_generation_by_plant.csv", index=False)
+    daily.sort_values(["date", "plant_id"]).to_csv(INTERIM / "pucsl_daily_generation_by_plant.csv", index=False,
+                                                   lineterminator="\n")
 
     dups = int(daily.duplicated(["date", "plant_id"]).sum())
     nat = daily.groupby("date").agg(total_mwh=("energy_mwh", "sum"), plants_reporting=("plant_id", "nunique"))
     nat.index = pd.to_datetime(nat.index)
     full = pd.date_range(nat.index.min(), nat.index.max(), freq="D")
     missing = full.difference(nat.index)
-    nat.to_csv(INTERIM / "pucsl_daily_national.csv", index_label="date")
+    nat.to_csv(INTERIM / "pucsl_daily_national.csv", index_label="date", lineterminator="\n")
 
     yearly = nat.groupby(nat.index.year).agg(days=("total_mwh", "size"),
                                              total_TWh=("total_mwh", lambda s: round(s.sum() / 1e6, 2)),
@@ -162,7 +163,8 @@ def main() -> int:
     out += ["## 4. Anomalous days (national total outside +/-30 % of its 31-day rolling median)", "",
             md_table(per_year.rename(columns={"date": "year"})), "",
             "Largest single plant-day values (data-entry errors are obvious here):", "", md_table(worst), ""]
-    pd.Series(anomalous[anomalous].index.date, name="date").to_csv(INTERIM / "pucsl_anomalous_days.csv", index=False)
+    pd.Series(anomalous[anomalous].index.date, name="date").to_csv(INTERIM / "pucsl_anomalous_days.csv", index=False,
+                                                                     lineterminator="\n")
 
     disp = load_dispatch()
     out += ["## 5. Cross-endpoint check: daily statistics vs 15-min actual dispatch",

@@ -1,0 +1,6 @@
+# Raw API responses are hashed byte for byte (data/raw/pucsl/MANIFEST.csv). Never convert them.
+data/raw/** -text
+
+# Data files are written with LF on every platform, so published SHA-256 hashes match any checkout.
+*.csv  text eol=lf
+*.json text eol=lf
