@@ -1,0 +1,72 @@
+{
+  "created_utc": "2026-12-05T05:00:55+00:00",
+  "date_range": [
+    "2014-04-21",
+    "2026-12-03"
+  ],
+  "rows": 4610,
+  "target_days": 4027,
+  "status_counts": {
+    "ok": 4027,
+    "implausible_value": 275,
+    "incomplete_report": 189,
+    "no_data": 82,
+    "supply_disruption": 28,
+    "unexplained_anomaly": 9
+  },
+  "removed_duplicate_rows": 0,
+  "removed_implausible_values": 321,
+  "parameters": {
+    "anomaly_window": 31,
+    "anomaly_band": 0.3,
+    "max_fill_gap": 14,
+    "last_day_min_share": 0.8
+  },
+  "output_sha256": "e12879df24b394653eac0dac6c17841bf4060b5c0683457f9864ef05341bd938",
+  "steps": [
+    {
+      "step": "verify",
+      "detail": "397 archived files match their SHA-256 hashes"
+    },
+    {
+      "step": "load",
+      "detail": "185,051 plant day rows from 2013-01-01 to 2026-12-04"
+    },
+    {
+      "step": "duplicates",
+      "detail": "0 exact copies removed, 185,051 rows remain"
+    },
+    {
+      "step": "implausible",
+      "detail": "removed 321 plant values"
+    },
+    {
+      "step": "date range",
+      "detail": "2014-04-21 to 2026-12-03, dropped 1 unpublished final day(s)"
+    },
+    {
+      "step": "totals",
+      "detail": "4610 days, core total 167.6 TWh"
+    },
+    {
+      "step": "calendar",
+      "detail": "321 holidays, 156 Poya days"
+    },
+    {
+      "step": "events",
+      "detail": "28 disruption days removed, 377 load shedding days flagged, 94 lockdown days flagged"
+    },
+    {
+      "step": "status",
+      "detail": "ok 4027, implausible_value 275, incomplete_report 189, no_data 82, supply_disruption 28, unexplained_anomaly 9"
+    },
+    {
+      "step": "target",
+      "detail": "4027 target days, 282 days filled for history, 301 days left empty (long gaps)"
+    },
+    {
+      "step": "save",
+      "detail": "lka_daily_generation.csv: 4610 rows, 42 columns, sha256 e12879df24b39465..."
+    }
+  ]
+}

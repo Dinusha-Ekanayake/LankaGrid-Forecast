@@ -1,0 +1,44 @@
+column,dtype,description
+date,datetime64[us],Calendar day in Sri Lanka time (UTC+05:30)
+generation_mwh,float64,"TARGET. Daily energy from the metered core sources (coal, major hydro, oil, wind, utility solar). Empty when status is not ok"
+generation_filled_mwh,float64,"generation_mwh with gaps up to 14 days filled from the same weekday nearby. For lag features only, never as a target"
+is_filled,bool,True where generation_filled_mwh was filled
+status,str,"ok, supply_disruption, no_data, implausible_value, incomplete_report or unexplained_anomaly"
+core_raw_mwh,float64,Core sources total before any day was removed (impossible plant values already excluded)
+metered_total_mwh,float64,Core plus mini hydro and biomass (these two are reported from 2021-05-06)
+all_sources_mwh,float64,"All PUCSL sources including estimated solar, estimated mini hydro and the battery"
+battery_mwh,float64,Daily MWh from source group 'battery'
+biomass_mwh,float64,Daily MWh from source group 'biomass'
+coal_mwh,float64,Daily MWh from source group 'coal'
+major_hydro_mwh,float64,Daily MWh from source group 'major_hydro'
+mini_hydro_est_mwh,float64,Daily MWh from source group 'mini_hydro_est'
+mini_hydro_mwh,float64,Daily MWh from source group 'mini_hydro'
+oil_mwh,float64,Daily MWh from source group 'oil'
+solar_est_mwh,float64,Daily MWh from source group 'solar_est'
+solar_mwh,float64,Daily MWh from source group 'solar'
+wind_mwh,float64,Daily MWh from source group 'wind'
+plants_reporting,int64,Number of plants with a value that day
+firm_plants_missing,int64,Active coal or major hydro plants with a blank value that day
+implausible_core_values,int64,Core plant values removed as impossible that day
+coal_units_running,int64,Norochcholai coal units with output above zero (0 to 3)
+year,int32,Calendar year
+month,int32,Month 1 to 12
+day_of_week,int32,0 Monday to 6 Sunday
+is_weekend,bool,Saturday or Sunday
+is_public_holiday,bool,"Sri Lankan public holiday (holidays package, LK)"
+holiday_name,str,"Holiday name, several joined with ';' when they fall on the same day"
+is_poya,bool,Full moon Poya day
+is_special_holiday,bool,Special public holiday declared by the government
+is_bridge_day,bool,Working day between a holiday or weekend on both sides
+is_day_before_holiday,bool,Day before a public holiday
+is_day_after_holiday,bool,Day after a public holiday
+is_avurudu_period,bool,Sinhala and Tamil New Year period (2 days before to 3 days after)
+is_vesak_period,bool,Vesak Poya with the day before and after
+is_year_end_period,bool,24 December to 1 January
+monsoon_season,str,"northeast_monsoon, first_intermonsoon, southwest_monsoon or second_intermonsoon"
+supply_event_id,str,Event id from sri_lanka_grid_events.csv
+is_supply_disruption,bool,"Blackout, rationing or cyclone day, removed from the target"
+is_load_shedding,bool,"Scheduled power cut period (2019, 2022), kept with this flag"
+demand_event_id,str,Event id from sri_lanka_demand_events.csv
+is_covid_lockdown,bool,Island wide COVID 19 lockdown
+is_fuel_crisis_restriction,bool,2022 fuel crisis work from home and school closures
