@@ -112,24 +112,33 @@ def flag_anomalies(series: pd.Series, exempt: pd.Series, window: int = 31,
     return (outside & ~exempt.reindex(series.index, fill_value=False)).fillna(False)
 
 
-def seasonal_fill(series: pd.Series, max_gap: int = 14) -> tuple[pd.Series, pd.Series]:
-    """Fill short gaps for use as model history (lags), never as a training target.
+def past_only_fill(series: pd.Series, max_gap: int = 14,
+                   lags: tuple[int, ...] = (7, 14)) -> tuple[pd.Series, pd.Series]:
+    """Fill gaps for use as model history (lags), never as a training target.
 
-    Each missing day takes the mean of the same weekday one and two weeks before and after.
-    Days still missing are linearly interpolated if the gap is at most max_gap days.
+    Only earlier days are used, so a filled value never contains information from the day it is
+    later used to predict. A missing day takes the mean of the same weekday one and two weeks
+    before (earlier filled values count, so a gap can be bridged step by step). Only the first
+    max_gap days of a gap are filled, which can be decided on the day itself without knowing how
+    long the gap will last.
     Returns the filled series and a boolean mask of the filled days.
     """
-    filled = series.copy()
-    missing = series.isna()
-    neighbours = pd.concat([series.shift(k) for k in (7, -7, 14, -14)], axis=1)
-    filled[missing] = neighbours[missing].mean(axis=1)
-    gap_id = series.notna().cumsum()
-    gap_len = missing.groupby(gap_id).transform("sum")
-    long_gap = missing & (gap_len > max_gap)
-    filled = filled.where(~long_gap)
-    filled = filled.interpolate(limit=max_gap, limit_area="inside").where(~long_gap)
-    was_filled = missing & filled.notna()
-    return filled, was_filled
+    values = series.to_numpy(dtype=float, copy=True)
+    was_filled = np.zeros(len(values), dtype=bool)
+    run = 0
+    for i, value in enumerate(values):
+        if not np.isnan(value):
+            run = 0
+            continue
+        run += 1
+        if run > max_gap:
+            continue
+        past = [values[i - lag] for lag in lags if i - lag >= 0 and not np.isnan(values[i - lag])]
+        if past:
+            values[i] = float(np.mean(past))
+            was_filled[i] = True
+    return (pd.Series(values, index=series.index, name=series.name),
+            pd.Series(was_filled, index=series.index, name="is_filled"))
 
 
 def bool_runs(mask: pd.Series) -> list[tuple[pd.Timestamp, pd.Timestamp, int]]:

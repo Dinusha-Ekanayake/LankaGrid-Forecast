@@ -88,16 +88,36 @@ def test_flag_anomalies_respects_exemptions():
     assert flags.iloc[20] and not flags.iloc[40] and flags.sum() == 1
 
 
-def test_seasonal_fill_fills_short_gaps_and_leaves_long_ones():
-    idx = pd.date_range("2024-01-01", periods=80, freq="D")
-    s = pd.Series(np.arange(80, dtype=float), index=idx)
-    s.iloc[30] = np.nan
-    s.iloc[50:70] = np.nan
-    filled, was_filled = quality.seasonal_fill(s, max_gap=14)
-    assert filled.iloc[30] == pytest.approx(30.0)
-    assert filled.iloc[50:70].isna().all()
-    assert was_filled.sum() == 1
-    assert s.isna().sum() == 21  # input not modified
+def test_past_only_fill_uses_same_weekday_in_earlier_weeks():
+    idx = pd.date_range("2024-01-01", periods=40, freq="D")
+    s = pd.Series(100.0, index=idx)
+    s.iloc[20] = np.nan
+    s.iloc[13], s.iloc[6] = 70.0, 90.0  # same weekday 1 and 2 weeks earlier
+    filled, was_filled = quality.past_only_fill(s, max_gap=14)
+    assert filled.iloc[20] == pytest.approx(80.0)
+    assert was_filled.sum() == 1 and was_filled.iloc[20]
+    assert s.isna().sum() == 1  # input not modified
+
+
+def test_past_only_fill_never_looks_at_later_days():
+    idx = pd.date_range("2024-01-01", periods=60, freq="D")
+    rng = np.random.default_rng(0)
+    s = pd.Series(rng.normal(100, 10, 60), index=idx)
+    s.iloc[[20, 21, 35]] = np.nan
+    changed_future = s.copy()
+    changed_future.iloc[22:] += 1000  # rewrite everything after day 21
+    a, _ = quality.past_only_fill(s)
+    b, _ = quality.past_only_fill(changed_future)
+    assert np.allclose(a.iloc[:22], b.iloc[:22])
+
+
+def test_past_only_fill_stops_after_max_gap_days_of_a_gap():
+    idx = pd.date_range("2024-01-01", periods=60, freq="D")
+    s = pd.Series(100.0, index=idx)
+    s.iloc[20:50] = np.nan  # a 30 day gap
+    filled, was_filled = quality.past_only_fill(s, max_gap=14)
+    assert was_filled.iloc[20:34].all() and not was_filled.iloc[34:50].any()
+    assert filled.iloc[50:].eq(100.0).all()
 
 
 def test_bool_runs():
