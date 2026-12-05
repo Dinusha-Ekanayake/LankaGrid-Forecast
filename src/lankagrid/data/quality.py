@@ -105,13 +105,14 @@ def flag_anomalies(series: pd.Series, exempt: pd.Series, window: int = 31,
                    band: float = 0.30) -> pd.Series:
     """True where a value is outside +/- band of its centred rolling median.
 
-    The median is computed on the series as given (already cleaned days are NaN), and days in
-    exempt (holidays, festivals, known events) are never flagged.
+    The median is computed on the series as given (already cleaned days are NaN). Days in exempt
+    (holidays, festivals, known demand events) may be low, so they are not flagged for a drop. They are
+    still flagged when they are far above normal, because those events never raise generation.
     """
     median = series.rolling(window, center=True, min_periods=window // 3).median()
     ratio = series / median
-    outside = (ratio > 1 + band) | (ratio < 1 - band)
-    return (outside & ~exempt.reindex(series.index, fill_value=False)).fillna(False)
+    exempt = exempt.reindex(series.index, fill_value=False)
+    return ((ratio > 1 + band) | ((ratio < 1 - band) & ~exempt)).fillna(False)
 
 
 def past_only_fill(series: pd.Series, max_gap: int = 14,

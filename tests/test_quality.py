@@ -97,6 +97,14 @@ def test_flag_anomalies_respects_exemptions():
     assert flags.iloc[20] and not flags.iloc[40] and flags.sum() == 1
 
 
+def test_flag_anomalies_still_flags_exempt_days_far_above_normal():
+    idx = pd.date_range("2024-01-01", periods=60, freq="D")
+    s = pd.Series(100.0, index=idx)
+    s.iloc[30] = 150.0  # a holiday or lockdown cannot raise generation by half
+    exempt = pd.Series(True, index=idx)
+    assert quality.flag_anomalies(s, exempt).iloc[30]
+
+
 def test_past_only_fill_uses_same_weekday_in_earlier_weeks():
     idx = pd.date_range("2024-01-01", periods=40, freq="D")
     s = pd.Series(100.0, index=idx)

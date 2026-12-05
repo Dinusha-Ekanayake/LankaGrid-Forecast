@@ -26,8 +26,15 @@ national total still reflects demand. They are detected directly from the plant-
 `available_capacity_mwh`) in preprocessing. Example: the coal units were offline 2023-11-18 → 2024-01-19 with no
 drop in the national total.
 
-**Not yet included:** COVID-19 lockdowns. These reduced demand itself rather than supply; they will be added as a
-separate demand-side flag, with sources.
+## `sri_lanka_demand_events.csv`
+
+Periods when demand itself fell for a known reason: COVID-19 lockdowns and travel restrictions, and the 2022
+fuel crisis restrictions on offices and schools. Same columns as the grid events file. These days are real
+demand, so they stay in the target. They are exempt from the anomaly rule for drops only, because such an
+event can lower generation but never raise it. A value far above normal on these days is still flagged.
+
+D04 (travel restrictions, 22 May to 24 June 2021) was added on 2026-12-05 after notebook 04 found unexplained
+drops of 20 to 30 percent in late May 2021. Sources: Newsfirst, Ada Derana and OSAC.
 
 ## `sri_lanka_elections.csv`
 
