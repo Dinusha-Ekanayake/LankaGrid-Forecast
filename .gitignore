@@ -17,3 +17,6 @@ data/raw/pucsl/actual-system-dispatch-full/
 *.tmp
 .env
 Assignment_Doc/
+
+# Local code graph (rebuilt by graphify)
+graphify-out/

@@ -1,0 +1,18 @@
+# Keep the code graph small: no data, binaries, environments or generated outputs.
+/.venv/
+/data/
+/dataset/
+/logs/
+/reports/
+/mlruns/
+/models/
+/Assignment_Doc/
+/graphify-out/
+*.ipynb
+*.csv
+*.json
+*.parquet
+*.png
+*.pdf
+*.zip
+*.joblib
