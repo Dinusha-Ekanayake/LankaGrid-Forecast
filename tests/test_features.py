@@ -63,7 +63,10 @@ def test_trailing_anomalies_use_no_later_day():
     later = s.copy()
     later.iloc[41:] = 5.0  # change every later day
     assert flags.iloc[40] and F.trailing_anomalies(later, exempt, 31, 0.3).iloc[:41].equals(flags.iloc[:41])
-    assert not F.trailing_anomalies(s, ~exempt, 31, 0.3).any()  # exempt days are never flagged
+    assert not F.trailing_anomalies(s, ~exempt, 31, 0.3).any()  # exempt days are not flagged for a drop
+    high = s.copy()
+    high.iloc[40] = 60.0
+    assert F.trailing_anomalies(high, ~exempt, 31, 0.3).iloc[40]  # but are flagged far above normal
 
 
 def test_causal_history_drops_bad_days_and_fills_from_the_past():
@@ -116,6 +119,7 @@ def test_holiday_type_and_days_from_new_year():
     assert htype[pd.Timestamp("2024-04-13")] == "avurudu_new_year"
     assert htype[pd.Timestamp("2024-05-23")] == "vesak" and htype[pd.Timestamp("2024-05-24")] == "day_after_vesak"
     assert htype[pd.Timestamp("2024-12-25")] == "christmas" and htype[pd.Timestamp("2024-03-05")] == "none"
+    assert htype[pd.Timestamp("2024-05-01")] == "national_day"
     offsets = F.days_from_new_year(df.index, CFG)
     assert offsets[pd.Timestamp("2024-04-13")] == 0 and offsets[pd.Timestamp("2024-04-23")] == 10
     assert np.isnan(offsets[pd.Timestamp("2024-04-24")]) and offsets[pd.Timestamp("2024-04-06")] == -7

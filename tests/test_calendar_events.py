@@ -73,3 +73,9 @@ def test_day_after_vesak_is_not_counted_as_poya():
     assert not cal.at[pd.Timestamp("2015-05-04"), "is_poya"]  # "Day Following Vesak Full Moon Poya Day"
     assert cal.at[pd.Timestamp("2015-04-03"), "is_poya"]  # shares the date with Good Friday
     assert cal["is_poya"].sum() == 13  # 2015 had an Adhi (extra) Esala Poya
+
+
+def test_holiday_table_refuses_years_without_a_calendar():
+    with pytest.raises(ValueError, match="no Sri Lankan holidays"):
+        calendar_lk.holiday_table(pd.Timestamp("2027-06-01"), pd.Timestamp("2090-01-31"))
+    assert calendar_lk.holiday_table(pd.Timestamp("2027-06-01"), pd.Timestamp("2090-01-31"), strict=False).shape[0] > 0

@@ -16,9 +16,18 @@ AVURUDU_DAYS_BEFORE = 2
 AVURUDU_DAYS_AFTER = 3
 
 
-def holiday_table(start: pd.Timestamp, end: pd.Timestamp) -> pd.DataFrame:
-    """Sri Lankan public holidays (python holidays package, LK) between start and end."""
-    lk = holidays.country_holidays("LK", years=range(start.year, end.year + 1), language="en_US")
+def holiday_table(start: pd.Timestamp, end: pd.Timestamp, strict: bool = True) -> pd.DataFrame:
+    """Sri Lankan public holidays (python holidays package, LK) between start and end.
+
+    The package lists Sri Lankan holidays only for years the government has gazetted. With strict=True a
+    year without any holiday raises, so a forecast never runs silently without its holiday calendar.
+    """
+    years = range(start.year, end.year + 1)
+    lk = holidays.country_holidays("LK", years=years, language="en_US")
+    covered = {d.year for d in lk}
+    missing = [y for y in years if y not in covered]
+    if strict and missing:
+        raise ValueError(f"no Sri Lankan holidays available for {missing}: update the holidays package")
     rows = [{"date": pd.Timestamp(d), "holiday_name": name} for d, name in lk.items()]
     table = pd.DataFrame(rows).sort_values("date")
     return table[(table["date"] >= start) & (table["date"] <= end)].reset_index(drop=True)

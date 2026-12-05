@@ -32,7 +32,10 @@ PAST_FLAGS = ["flag_no_data", "flag_supply_disruption", "flag_implausible_value"
 EVENT_EXEMPT = ["is_load_shedding", "is_covid_lockdown", "is_fuel_crisis_restriction"]
 CONTEXT = ["is_load_shedding", "is_covid_lockdown", "is_fuel_crisis_restriction"]
 HOLIDAY_TYPES = ["none", "avurudu_new_year", "avurudu_eve", "vesak", "day_after_vesak", "christmas",
-                 "poya", "other_public", "special"]
+                 "poya", "national_day", "other_public", "special"]
+# Independence Day and May Day close most workplaces (about -16 and -19 percent in notebook 04), while
+# the other public holidays are observed by part of the population (-9 to +4 percent).
+NATIONAL_DAYS = ("Independence Day", "International Workers' Day")
 MONSOONS = ["northeast_monsoon", "first_intermonsoon", "southwest_monsoon", "second_intermonsoon"]
 
 
@@ -56,11 +59,13 @@ def load_elections(path: Path) -> pd.DatetimeIndex:
 def trailing_anomalies(series: pd.Series, exempt: pd.Series, window: int, band: float) -> pd.Series:
     """True where a value is outside +/- band of the median of the previous `window` days.
 
-    Unlike quality.flag_anomalies, the median ends the day before, so the flag uses no later day.
+    Unlike quality.flag_anomalies, the median ends the day before, so the flag uses no later day. As there,
+    exempt days are spared only for drops.
     """
     median = series.shift(1).rolling(window, min_periods=window // 3).median()
-    outside = (series / median - 1).abs() > band
-    return (outside & ~exempt & median.notna() & series.notna()).rename("is_trailing_anomaly")
+    ratio = series / median
+    outside = (ratio > 1 + band) | ((ratio < 1 - band) & ~exempt)
+    return (outside & median.notna() & series.notna()).rename("is_trailing_anomaly")
 
 
 def causal_history(df: pd.DataFrame, cfg: FeatureConfig) -> pd.DataFrame:
@@ -111,6 +116,7 @@ def holiday_type(df: pd.DataFrame) -> pd.Series:
         has(lambda p: p.startswith("Day Following Vesak")),
         has(lambda p: p.startswith("Christmas")),
         df["is_poya"].astype(bool),
+        has(lambda p: p.startswith(NATIONAL_DAYS)),
         df["is_public_holiday"].astype(bool) & ~df["is_special_holiday"].astype(bool),
         df["is_special_holiday"].astype(bool),
     ]
@@ -120,7 +126,9 @@ def holiday_type(df: pd.DataFrame) -> pd.Series:
 
 def days_from_new_year(index: pd.DatetimeIndex, cfg: FeatureConfig) -> pd.Series:
     """Days from the nearest Sinhala and Tamil New Year day, empty outside the Avurudu window."""
-    table = calendar_lk.holiday_table(index.min() - pd.Timedelta(days=366), index.max() + pd.Timedelta(days=366))
+    # Neighbouring years only help near 1 January, so they may be missing without harm (strict=False).
+    table = calendar_lk.holiday_table(index.min() - pd.Timedelta(days=366), index.max() + pd.Timedelta(days=366),
+                                      strict=False)
     new_year = table.loc[table["holiday_name"].str.split("; ").map(
         lambda ps: any(p.startswith("Sinhala and Tamil New Year") for p in ps)), "date"]
     new_year = pd.DatetimeIndex(new_year.drop_duplicates()).sort_values()
