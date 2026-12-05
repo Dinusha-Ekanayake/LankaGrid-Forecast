@@ -85,6 +85,18 @@ Done. See `docs/DATA_PROVENANCE.md`, `docs/data_acquisition_log.md` and `reports
 **Forecast horizon (decided 2026-12-05):** day ahead only. A 2 to 7 day outlook (one direct model per horizon) is deferred and listed as future work.
 
 ### Phase 4: Modelling and tuning (~3 h)
+
+**Stage 2 done (notebook 04, sections 4 to 7):**
+- Target: ratio to the recent level (`roll_mean_28`). Better than raw GWh in every fold for a tree, and for
+  ridge once the history features in GWh are removed.
+- Features: 31 scale free features (`features.scale_free_features`). History in GWh removed after a two round
+  group ablation.
+- `evaluate.py` (metrics, MASE, leaderboard, selection rule, Diebold Mariano, block bootstrap), `preprocess.py`,
+  `baselines.py`, with tests.
+- CV results: weekday mean baseline MAE 2.434 GWh. Ridge on the ratio target MAE 1.465 GWh (MAPE 3.91%),
+  better in every fold, p < 0.001. This ridge is the benchmark for the complex models.
+- Open for review: add the 9 to 15 May 2022 curfew to the demand event list, and check 19 July 2021.
+
 - **Split:** chronological. Train → validation via `TimeSeriesSplit` (expanding window); the **last 12 months
   are the final test set**, touched once.
 - **Baselines:** (a) seasonal naive (same weekday last week), (b) Ridge regression on the same features.
