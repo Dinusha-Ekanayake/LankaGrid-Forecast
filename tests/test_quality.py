@@ -66,6 +66,15 @@ def test_missing_firm_reports_ignores_plant_not_yet_operating():
     assert missing.sum() == 3  # only the 3 days just before it starts count as active
 
 
+def test_missing_firm_reports_past_only_never_looks_ahead():
+    values = [np.nan] * 20 + [100.0] * 10
+    past = quality.flag_missing_firm_reports(plant_rows(values), window_days=3, centred=False)
+    assert past.sum() == 0  # the start date cannot be known before it happens
+    stopped = [100.0] * 10 + [np.nan] * 10
+    past = quality.flag_missing_firm_reports(plant_rows(stopped), window_days=3, centred=False)
+    assert past.iloc[10:13].tolist() == [1, 1, 1] and past.iloc[13:].sum() == 0
+
+
 def test_daily_source_totals_skips_implausible_and_groups_oil():
     df = pd.concat([
         plant_rows([100.0, 100.0], plant_id=1, energy_type="Oil (CEB)"),

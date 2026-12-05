@@ -39,6 +39,8 @@ COLUMNS = {
                         HISTORY),
     "plants_reporting": ("Number of plants with a value that day", HISTORY),
     "firm_plants_missing": ("Active coal or major hydro plants with a blank value that day", LABEL),
+    "firm_plants_missing_past": ("Same count, but active means reported in the previous 7 days, so it "
+                                 "uses no later day", HISTORY),
     "implausible_core_values": ("Core plant values removed as impossible that day", HISTORY),
     "coal_units_running": ("Norochcholai coal units with output above zero (0 to 3)", HISTORY),
     "year": ("Calendar year", KNOWN), "month": ("Month 1 to 12", KNOWN),

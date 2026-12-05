@@ -96,12 +96,14 @@ def daily_totals(df: pd.DataFrame, dates: pd.DatetimeIndex, cfg: PreprocessConfi
     coal = df[df["energy_type"] == "Coal"].pivot_table(index="date", columns="plant_id", values="energy_mwh")
     reporting = df.groupby("date")["energy_mwh"].apply(lambda s: s.notna().sum())
     missing = quality.flag_missing_firm_reports(df, cfg.firm_window_days)
+    missing_past = quality.flag_missing_firm_reports(df, cfg.firm_window_days, centred=False)
     counts = pd.DataFrame({
         "core_raw_mwh": core,
         "metered_total_mwh": core + groups["mini_hydro_mwh"] + groups["biomass_mwh"],
         "all_sources_mwh": groups.sum(axis=1),
         "plants_reporting": reporting.reindex(dates).fillna(0).astype(int),
         "firm_plants_missing": missing.reindex(dates).fillna(0).astype(int),
+        "firm_plants_missing_past": missing_past.reindex(dates).fillna(0).astype(int),
         "implausible_core_values": bad_core.reindex(dates).fillna(0).astype(int),
         "coal_units_running": (coal.reindex(dates) > 0).sum(axis=1).astype(int),
     }, index=dates)

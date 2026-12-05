@@ -71,19 +71,21 @@ def flag_implausible(df: pd.DataFrame, history_factor: float = 5.0,
     return (negative | above_history | above_capacity).fillna(False)
 
 
-def flag_missing_firm_reports(df: pd.DataFrame, window_days: int = 7) -> pd.Series:
+def flag_missing_firm_reports(df: pd.DataFrame, window_days: int = 7, centred: bool = True) -> pd.Series:
     """Per day count of coal or major hydro plants with a blank value while active nearby.
 
-    A plant counts as active when it reported a number within window_days on either side.
-    A blank from such a plant means the report for that day is incomplete.
+    centred=True: a plant is active when it reported within window_days on either side. This is the
+    quality label, which may look ahead. centred=False: active means it reported within the previous
+    window_days, so the count for a day uses nothing after that day. Model history uses this one.
+    A blank from an active plant means the report for that day is incomplete.
     """
     firm = df[df["energy_type"].isin(FIRM_TYPES)]
     wide = firm.pivot_table(index="date", columns="plant_id", values="energy_mwh", aggfunc="first",
                             dropna=False)
     wide = wide.reindex(pd.date_range(wide.index.min(), wide.index.max(), freq="D"))
     reported = wide.notna()
-    span = 2 * window_days + 1
-    active = reported.astype(int).rolling(span, center=True, min_periods=1).max().astype(bool)
+    span = 2 * window_days + 1 if centred else window_days + 1
+    active = reported.astype(int).rolling(span, center=centred, min_periods=1).max().astype(bool)
     return (active & ~reported).sum(axis=1).rename("firm_plants_missing")
 
 

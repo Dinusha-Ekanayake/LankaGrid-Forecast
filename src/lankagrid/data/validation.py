@@ -26,6 +26,7 @@ SCHEMA = pa.DataFrameSchema(
         "core_raw_mwh": pa.Column(float, pa.Check.ge(0)),
         "metered_total_mwh": pa.Column(float, pa.Check.ge(0)),
         "plants_reporting": pa.Column(int, pa.Check.ge(0)),
+        "firm_plants_missing_past": pa.Column(int, pa.Check.ge(0)),
         "coal_units_running": pa.Column(int, pa.Check.in_range(0, 3)),
         "day_of_week": pa.Column(int, pa.Check.in_range(0, 6)),
         "month": pa.Column(int, pa.Check.in_range(1, 12)),
