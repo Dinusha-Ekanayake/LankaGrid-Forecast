@@ -1,0 +1,45 @@
+# Data acquisition log
+
+A chronological record of every step taken to find, check and download the data.
+Automated request-level logs are in `logs/pucsl_fetch.log`. Every saved API response has an entry in
+`data/raw/pucsl/MANIFEST.csv`, with its URL, HTTP status, SHA-256 and record count.
+
+Times are Sri Lanka Standard Time (UTC+05:30).
+
+---
+
+## 2026-12-04: Checking the third-party dataset (Zenodo)
+
+| Step | Action | Result |
+|---|---|---|
+| 1 | Read the Zenodo record `10.5281/zenodo.24283722` through its web page and the API (`/api/records/24283722`) | "SASEA Electricity Demand Data for 2013–2025", v2.0.1, published 2026-11-16, CC BY 4.0. Authors: O. G. Coombes (Imperial College London), K. Hunt (University of Reading), H. Bloomfield. One file, `data.zip`, 16,926,527 bytes, md5 `cd0c0f96177cf095631566b88d0ecd41`. |
+| 2 | Downloaded `data.zip` and ran `md5sum` on it | `cd0c0f96177cf095631566b88d0ecd41`: **matches** the checksum Zenodo publishes |
+| 3 | Ran `diff -rq` between the extracted zip and the local `dataset/data/` | **All 156 files identical** |
+| 4 | Read the Sri Lanka metadata (`raw_LKA_demand.yml`) | Its stated source is PUCSL, `https://gendata.pucsl.gov.lk/api/actual-system-dispatch`, at 15-minute resolution per plant, covering 2023-01-01 to 2025-04-08 |
+| 5 | Recomputed daily MWh from `raw_LKA_demand.csv`, using the Zenodo authors' own method (`LKA_pivot.py`, `LKA_clean.py`) | **Defect found:** `daily_agg_LKA_demand.csv` equals the daily sum of 15-minute MW readings, without the ×0.25 conversion to MWh, so every value is about 4× too high. It implies 55.2 TWh for 2023; the correct figure from dispatch is 13.66 TWh. **That file is not used.** |
+| 6 | Fetched 2024-06-15 from the live PUCSL API and compared it reading-by-reading with the Zenodo raw file | 97 timestamps, 3,395 matched rows, **100 % identical values**. 194 rows differ only by plant ID (PUCSL renumbered 49→50 and 61→106), with identical totals. |
+
+## 2026-12-04: Finding the official source and what it exposes
+
+| Step | Action | Result |
+|---|---|---|
+| 7 | Fetched `https://www.pucsl.gov.lk/` (the official PUCSL website) and searched it for links to the data portal | Its main menu has a **"Data Portal"** item linking to `http://gendata.pucsl.gov.lk/`. Saved page SHA-256: `45a35d035832f1ebda10cbcd9f9e68d65a9d010718ad8826b727c494828cb25e` |
+| 8 | Inspected the TLS certificate of `gendata.pucsl.gov.lk` | Subject `CN=gendata.pucsl.gov.lk`, issued by Let's Encrypt (YR2), valid 2026-11-14 to 2027-02-12. The DNS name resolves to 34.87.67.134. `.gov.lk` is the Sri Lankan government domain. |
+| 9 | Read the portal's front-end JavaScript (`/_next/static/chunks/*.js`) to list the API endpoints it calls | Found `actual-system-dispatch`, `daily-generation-statistics`, `day-ahead-dispatch`, `system-unserved-energy`, `metadata/power-plants`, `metadata/power-plant-complexes`, `metadata/latest-year`, `reservoir/*`, `daily-inflow`, `emission-monitoring-by-plant` and others. These are the same calls the official dashboard makes. |
+| 10 | Probed `daily-generation-statistics?dateAggregation=day` | Daily energy (MWh) per plant. A one-month request takes about 15 s. A three-month request returns HTTP 500 (server timeout). **Earliest data: 2013-01-01**; requests for 2010–2012 return `200` with an empty list. |
+| 11 | Probed `actual-system-dispatch?dateAggregation=15min` | A 7-day request returns 2.2 MB in about 29 s. A month-long request, and `dateAggregation=day`, both return HTTP 500. The script therefore fetches 15-minute data in 3-day chunks. |
+| 12 | Probed `system-unserved-energy` | Monthly unserved energy (MWh); March 2022 returned `null` |
+| 13 | Read `metadata/power-plants` | 83 plants, with an energy type for each (Major Hydro, Coal, Oil (CEB/IPP), Wind, Mini Hydro, Solar, **Rooftop Solar (Est.)**, **BESS**, …). Estimated rooftop solar and battery storage are included in the totals; see the verification report. |
+| 14 | Quick plausibility check of 15-minute dispatch totals on single days | 2018-01-01 ≈ 15 GWh/day (incomplete); 2019–2025 ≈ 37–42 GWh/day; 2026-06 / 2026-11 ≈ 53–58 GWh/day (the plant list had grown to 38–39 plants, so this needs checking) |
+
+## 2026-12-04/05: Scripted download
+
+| Step | Action | Result |
+|---|---|---|
+| 15 | 2026-12-05 00:01–00:19 · `python scripts/fetch_pucsl_data.py --dispatch-sample` | 367 requests, all HTTP 200. One connection reset (April 2022 daily statistics) was retried successfully. Daily statistics: 168 monthly files, 2013-01 → 2026-12-04. |
+| 16 | Read the log | Found that each 15-minute chunk was missing its last day: `actual-system-dispatch` treats `to` as an **exclusive UTC** instant. The 27 partial files were moved to `data/raw/pucsl/superseded/actual-system-dispatch-partial/`, and their manifest rows were marked `SUPERSEDED` (kept for audit). |
+| 17 | Client fix (`exclusive_end=True`; `to` is sent as end + 1 day; the request starts one UTC day before the local week). Unit test added. | — |
+| 18 | 2026-12-05 00:20–00:29 · `fetch_pucsl_data.py --dispatch-sample --skip-daily` | 27 new 15-minute files covering complete local days, all HTTP 200 |
+| 19 | First verification run | `metadata/latest-year` had been rejected by a client bug: its `{"data":2023}` body is valid. Fixed (`is_json_envelope`), re-fetched at 00:30, and the old rows were annotated in the manifest. |
+| 20 | 2026-12-05 00:30 · `python scripts/verify_pucsl_data.py` | 397 files, 0 SHA-256 mismatches. 100 % match with Zenodo on 50,754 readings. Firm plants agree within ±5 % across the two endpoints for 2022–2026. See `reports/data_verification.md`. |
+| 21 | Investigated the anomalies | Duplicate rows are byte-identical copies. Data-entry errors were found (e.g. 2016-03-12, 12.3 million MWh at one plant). The 2025–26 jump comes from the newly reported "Rooftop Solar (Est.)". Unserved energy is `null` for every month. Written up in `docs/DATA_PROVENANCE.md` §6. |
