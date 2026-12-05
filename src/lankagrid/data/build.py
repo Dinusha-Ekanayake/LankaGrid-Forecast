@@ -18,8 +18,9 @@ from lankagrid.data import calendar_lk, events, quality
 
 # Quality reasons in order of precedence: the first that applies becomes the day's status.
 REASONS = ["supply_disruption", "no_data", "implausible_value", "incomplete_report", "unexplained_anomaly"]
-EXEMPT_CALENDAR = ["is_public_holiday", "is_day_before_holiday", "is_day_after_holiday", "is_bridge_day",
-                   "is_avurudu_period", "is_vesak_period", "is_year_end_period"]
+# Days exempt from the anomaly rule because they are really low. The days before and after a holiday
+# and bridge days are not exempt: notebook 03 measured them at only 0 to 3 percent below normal.
+EXEMPT_CALENDAR = ["is_public_holiday", "is_avurudu_period", "is_vesak_period", "is_year_end_period"]
 
 
 @dataclass(frozen=True)

@@ -4,14 +4,14 @@
     "2026-12-03"
   ],
   "rows": 4610,
-  "target_days": 4027,
+  "target_days": 4026,
   "status_counts": {
-    "ok": 4027,
+    "ok": 4026,
     "implausible_value": 275,
     "incomplete_report": 189,
     "no_data": 82,
     "supply_disruption": 28,
-    "unexplained_anomaly": 9
+    "unexplained_anomaly": 10
   },
   "duplicates_removed": 0,
   "implausible_values_removed": 321,
@@ -58,8 +58,8 @@
       "step": "bad days masked (target)",
       "plant_rows": 171740,
       "days": 4610,
-      "core_TWh": 150.197,
-      "target_days": 4027.0
+      "core_TWh": 150.181,
+      "target_days": 4026.0
     }
   ],
   "validation": [
@@ -144,5 +144,5 @@
       "result": "PASS"
     }
   ],
-  "output_sha256": "44c6a6c6c28647ceafc31a135d0d4c7b9fe42b42fa4945fcdd97e0d799951e40"
+  "output_sha256": "91ac01d8864ca8af597559afe4cbf4a274bd43453f34c7955063480804ea63d0"
 }

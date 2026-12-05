@@ -79,3 +79,19 @@ def test_build_dataset_end_to_end_on_synthetic_data():
     assert out["is_filled"].sum() == 3 and out.loc[out["is_filled"], "generation_filled_mwh"].eq(7500.0).all()
     assert result.funnel["step"].iloc[0] == "loaded" and result.funnel["target_days"].iloc[-1] == 117
     assert len(result.removed_values) == 1
+
+
+def test_anomaly_rule_exempts_holidays_but_not_the_days_around_them():
+    # Notebook 03 measured the day before or after a holiday and bridge days at only 0 to 3 percent
+    # below normal, so they must not shield a broken report (for example 2015-06-03).
+    idx = pd.date_range("2024-01-01", periods=60, freq="D")
+    daily = pd.DataFrame({"core_raw_mwh": 40000.0, "implausible_core_values": 0, "firm_plants_missing": 0}, index=idx)
+    daily.iloc[30, 0] = 15000.0
+    daily.iloc[40, 0] = 15000.0
+    calendar = pd.DataFrame(False, index=idx, columns=build.EXEMPT_CALENDAR + ["is_day_after_holiday", "is_bridge_day"])
+    calendar.iloc[30, calendar.columns.get_loc("is_day_after_holiday")] = True
+    calendar.iloc[40, calendar.columns.get_loc("is_public_holiday")] = True
+    event_flags = pd.DataFrame(False, index=idx, columns=["is_supply_disruption", "is_load_shedding",
+                                                          "is_covid_lockdown", "is_fuel_crisis_restriction"])
+    flags = build.quality_flags(daily, calendar, event_flags, build.PreprocessConfig(start_date="2024-01-01"))
+    assert flags["flag_unexplained_anomaly"].iloc[30] and not flags["flag_unexplained_anomaly"].iloc[40]
