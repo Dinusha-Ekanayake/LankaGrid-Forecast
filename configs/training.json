@@ -1,0 +1,20 @@
+{
+  "seed": 42,
+  "split": {
+    "train_start": "2017-01-01",
+    "test_start": "2025-12-04",
+    "test_end": "2026-12-03",
+    "cv_validation_starts": ["2021-01-01", "2022-01-01", "2023-01-01", "2024-01-01", "2025-01-01"]
+  },
+  "features": {
+    "min_lag": 2,
+    "lags": [2, 7, 14, 21, 28, 364],
+    "same_weekday_weeks": 4,
+    "rolling_windows": [7, 28],
+    "anomaly_window": 31,
+    "anomaly_band": 0.30,
+    "max_fill_gap": 14,
+    "avurudu_days_before": 7,
+    "avurudu_days_after": 10
+  }
+}
