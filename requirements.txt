@@ -7,6 +7,8 @@ holidays==0.110
 matplotlib==3.11.0
 seaborn==0.13.2
 pandera==0.36.0
+statsmodels==0.15.0
+scipy==1.18.1
 
 # notebooks and tests
 ipykernel==7.3.0
