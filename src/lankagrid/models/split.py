@@ -13,6 +13,12 @@ class Fold:
     name: str
     train: pd.DatetimeIndex
     valid: pd.DatetimeIndex
+    start: pd.Timestamp       # first day of the validation period
+    end: pd.Timestamp         # last day of the validation period
+
+    def period(self, dates: pd.DatetimeIndex) -> pd.DatetimeIndex:
+        """The dates of any index that fall in this fold's validation period."""
+        return dates[(dates >= self.start) & (dates <= self.end)]
 
 
 def development_and_test(dates: pd.DatetimeIndex, cfg: SplitConfig) -> tuple[pd.DatetimeIndex, pd.DatetimeIndex]:
@@ -35,8 +41,9 @@ def expanding_folds(dates: pd.DatetimeIndex, cfg: SplitConfig) -> list[Fold]:
         valid = dev[(dev >= start) & (dev < end)]
         if valid.empty or not (dev < start).any():
             raise ValueError(f"fold starting {start.date()} has no training or no validation dates")
-        folds.append(Fold(name=f"{start.date()} to {(end - pd.Timedelta(days=1)).date()}",
-                          train=dev[dev < start], valid=valid))
+        last = end - pd.Timedelta(days=1)
+        folds.append(Fold(name=f"{start.date()} to {last.date()}", train=dev[dev < start], valid=valid,
+                          start=start, end=last))
     return folds
 
 
