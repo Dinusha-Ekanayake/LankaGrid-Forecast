@@ -62,8 +62,11 @@ Done. See `docs/DATA_PROVENANCE.md`, `docs/data_acquisition_log.md` and `reports
     event context are never model inputs;
   - Output: `data/processed/lka_daily_generation.csv`, a data dictionary and a summary with SHA-256.
     `python scripts/build_dataset.py` rebuilds it from `configs/preprocessing.json` without Jupyter.
-- `notebooks/03_processed_eda.ipynb`: before and after comparison, trend, weekly and annual seasonality,
-  holiday and event effects, autocorrelation, and **the choice of training window**.
+- `notebooks/03_processed_data_eda.ipynb` ✅: before and after comparison, generation mix, STL decomposition,
+  weekly and yearly cycles, Sri Lankan holiday effects, events, autocorrelation and baselines.
+  **Decision:** train on 2017 to 2025, test on the last 12 months, expanding window CV for validation, a 2022+
+  ablation. Predict relative to the recent level because the test year is above every training year.
+  Baseline to beat: MAPE 5.3 % (mean of the last 4 same weekdays).
 
 ### Phase 3: Features (~2 h)
 - `src/lankagrid/features.py` plus tests (shared by training and the app, so the two cannot drift apart):
