@@ -28,3 +28,18 @@ drop in the national total.
 
 **Not yet included:** COVID-19 lockdowns. These reduced demand itself rather than supply; they will be added as a
 separate demand-side flag, with sources.
+
+## `sri_lanka_elections.csv`
+
+National election days (presidential, parliamentary and island-wide local government). Election dates are
+announced weeks in advance, so the model may use them as a known-in-advance feature. Many workplaces close and
+generation drops on these days, yet the `holidays` package does not list them as public holidays.
+
+| Column | Meaning |
+|---|---|
+| `date` | Polling day (Sri Lanka time) |
+| `election_type` | `presidential`, `parliamentary` or `local_government` |
+| `source` | Official or news source (retrieved 2026-12-05) |
+
+The 2015 to 2020 dates come from the Parliament of Sri Lanka handbook. 2024 and 2025 come from IFES and
+PTI reports. No national election after May 2025 was found up to the end of the data (2026-12-03).
