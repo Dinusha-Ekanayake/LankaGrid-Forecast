@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.coverage
+htmlcov/
+
+# Third-party Zenodo archive (115 MB) - re-download with the instructions in docs/DATA_PROVENANCE.md
+dataset/
+
+# Full 15-min dispatch archive is large; only the sample weeks are committed
+data/raw/pucsl/actual-system-dispatch-full/
+
+# Scratch
+*.tmp
+.env
+Assignment_Doc/
