@@ -1,5 +1,4 @@
 {
-  "created_utc": "2026-12-05T05:00:55+00:00",
   "date_range": [
     "2014-04-21",
     "2026-12-03"
@@ -14,59 +13,136 @@
     "supply_disruption": 28,
     "unexplained_anomaly": 9
   },
-  "removed_duplicate_rows": 0,
-  "removed_implausible_values": 321,
-  "parameters": {
+  "duplicates_removed": 0,
+  "implausible_values_removed": 321,
+  "config": {
+    "start_date": "2014-04-21",
+    "last_day_min_share": 0.8,
+    "implausible_history_factor": 5.0,
+    "implausible_capacity_factor": 1.5,
+    "firm_window_days": 7,
     "anomaly_window": 31,
     "anomaly_band": 0.3,
-    "max_fill_gap": 14,
-    "last_day_min_share": 0.8
+    "max_fill_gap": 14
   },
-  "output_sha256": "e12879df24b394653eac0dac6c17841bf4060b5c0683457f9864ef05341bd938",
-  "steps": [
+  "funnel": [
     {
-      "step": "verify",
-      "detail": "397 archived files match their SHA-256 hashes"
+      "step": "loaded",
+      "plant_rows": 185051,
+      "days": 5086,
+      "core_TWh": 199.493,
+      "target_days": NaN
     },
     {
-      "step": "load",
-      "detail": "185,051 plant day rows from 2013-01-01 to 2026-12-04"
+      "step": "duplicates dropped",
+      "plant_rows": 185051,
+      "days": 5086,
+      "core_TWh": 199.493,
+      "target_days": NaN
     },
     {
-      "step": "duplicates",
-      "detail": "0 exact copies removed, 185,051 rows remain"
+      "step": "implausible values excluded",
+      "plant_rows": 184730,
+      "days": 5086,
+      "core_TWh": 177.842,
+      "target_days": NaN
     },
     {
-      "step": "implausible",
-      "detail": "removed 321 plant values"
+      "step": "date range applied",
+      "plant_rows": 171740,
+      "days": 4610,
+      "core_TWh": 167.617,
+      "target_days": NaN
     },
     {
-      "step": "date range",
-      "detail": "2014-04-21 to 2026-12-03, dropped 1 unpublished final day(s)"
-    },
-    {
-      "step": "totals",
-      "detail": "4610 days, core total 167.6 TWh"
-    },
-    {
-      "step": "calendar",
-      "detail": "321 holidays, 156 Poya days"
-    },
-    {
-      "step": "events",
-      "detail": "28 disruption days removed, 377 load shedding days flagged, 94 lockdown days flagged"
-    },
-    {
-      "step": "status",
-      "detail": "ok 4027, implausible_value 275, incomplete_report 189, no_data 82, supply_disruption 28, unexplained_anomaly 9"
-    },
-    {
-      "step": "target",
-      "detail": "4027 target days, 282 days filled for history, 301 days left empty (long gaps)"
-    },
-    {
-      "step": "save",
-      "detail": "lka_daily_generation.csv: 4610 rows, 42 columns, sha256 e12879df24b39465..."
+      "step": "bad days masked (target)",
+      "plant_rows": 171740,
+      "days": 4610,
+      "core_TWh": 150.197,
+      "target_days": 4027.0
     }
-  ]
+  ],
+  "validation": [
+    {
+      "check": "schema (types, ranges, allowed values)",
+      "result": "PASS"
+    },
+    {
+      "check": "dates unique and continuous",
+      "result": "PASS"
+    },
+    {
+      "check": "saved file equals the table in memory",
+      "result": "PASS"
+    },
+    {
+      "check": "target empty exactly when status is not ok",
+      "result": "PASS"
+    },
+    {
+      "check": "status equals the first flag that applies",
+      "result": "PASS"
+    },
+    {
+      "check": "core total equals the sum of core groups",
+      "result": "PASS"
+    },
+    {
+      "check": "filled values only where the target is empty",
+      "result": "PASS"
+    },
+    {
+      "check": "filled history equals the target on ok days",
+      "result": "PASS"
+    },
+    {
+      "check": "filled history uses past days only",
+      "result": "PASS"
+    },
+    {
+      "check": "filled values follow the past only rule",
+      "result": "PASS"
+    },
+    {
+      "check": "no target day reaches its own lag 1 to 14 history",
+      "result": "PASS"
+    },
+    {
+      "check": "every supply disruption day masked",
+      "result": "PASS"
+    },
+    {
+      "check": "every listed event falls in the date range",
+      "result": "PASS"
+    },
+    {
+      "check": "22 to 32 public holidays per full year",
+      "result": "PASS"
+    },
+    {
+      "check": "12 or 13 Poya days per full year",
+      "result": "PASS"
+    },
+    {
+      "check": "Avurudu period present every year",
+      "result": "PASS"
+    },
+    {
+      "check": "data dictionary covers every column with a use label",
+      "result": "PASS"
+    },
+    {
+      "check": "30 random days match a recomputation from raw JSON",
+      "result": "PASS"
+    },
+    {
+      "check": "every single day blackout is at least 15% below normal",
+      "result": "PASS"
+    },
+    {
+      "check": "build_dataset (used by the script) gives the identical table",
+      "result": "PASS"
+    }
+  ],
+  "output_sha256": "44c6a6c6c28647ceafc31a135d0d4c7b9fe42b42fa4945fcdd97e0d799951e40"
 }

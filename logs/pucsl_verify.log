@@ -22,3 +22,7 @@
 2026-12-05 10:22:30,596 INFO verify cross-endpoint: 63 days, firm agreement 69%
 2026-12-05 10:22:32,234 INFO verify cross-source: 1538 timestamps, plant match 1.0000, total match 1.0000
 2026-12-05 10:22:32,236 INFO verify report written to E:\Projects\LankaGrid-Forecast\reports\data_verification.md
+2026-12-05 10:58:42,365 INFO verify integrity: 397 files checked, 0 hash mismatches, 2 failed requests
+2026-12-05 10:58:44,345 INFO verify cross-endpoint: 63 days, firm agreement 69%
+2026-12-05 10:58:46,697 INFO verify cross-source: 1538 timestamps, plant match 1.0000, total match 1.0000
+2026-12-05 10:58:46,697 INFO verify report written to E:\Projects\LankaGrid-Forecast\reports\data_verification.md
