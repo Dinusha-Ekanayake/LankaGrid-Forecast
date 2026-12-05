@@ -57,7 +57,11 @@ Done. See `docs/DATA_PROVENANCE.md`, `docs/data_acquisition_log.md` and `reports
   - grid events: blackouts and the cyclone are masked, load shedding, lockdowns and fuel restrictions are flagged;
   - a day status column; the target is left empty on bad days, and a separately marked seasonal fill is used
     only for lag history.
+  - the history for lag features is filled from **earlier days only** (tested, no look ahead);
+  - one flag column per quality reason, and a dictionary `use` label for every column. Quality labels and
+    event context are never model inputs;
   - Output: `data/processed/lka_daily_generation.csv`, a data dictionary and a summary with SHA-256.
+    `python scripts/build_dataset.py` rebuilds it from `configs/preprocessing.json` without Jupyter.
 - `notebooks/03_processed_eda.ipynb`: before and after comparison, trend, weekly and annual seasonality,
   holiday and event effects, autocorrelation, and **the choice of training window**.
 
