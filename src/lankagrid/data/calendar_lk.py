@@ -37,9 +37,9 @@ def build_calendar(index: pd.DatetimeIndex) -> pd.DataFrame:
     names = hol.set_index("date")["holiday_name"].reindex(index)
     has = names.notna()
     cal = pd.DataFrame(index=index)
-    cal["year"] = index.year
-    cal["month"] = index.month
-    cal["day_of_week"] = index.dayofweek
+    cal["year"] = index.year.astype("int64")
+    cal["month"] = index.month.astype("int64")
+    cal["day_of_week"] = index.dayofweek.astype("int64")
     cal["is_weekend"] = index.dayofweek >= 5
     cal["is_public_holiday"] = has
     cal["holiday_name"] = names.fillna("")

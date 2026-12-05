@@ -1,0 +1,10 @@
+{
+  "start_date": "2014-04-21",
+  "last_day_min_share": 0.8,
+  "implausible_history_factor": 5.0,
+  "implausible_capacity_factor": 1.5,
+  "firm_window_days": 7,
+  "anomaly_window": 31,
+  "anomaly_band": 0.3,
+  "max_fill_gap": 14
+}
