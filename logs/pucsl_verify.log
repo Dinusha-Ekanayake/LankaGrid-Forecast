@@ -1,0 +1,8 @@
+2026-12-05 00:29:06,336 INFO verify integrity: 394 files checked, 0 hash mismatches, 2 failed requests
+2026-12-05 00:29:08,753 INFO verify cross-endpoint: 63 days, 11% within tolerance
+2026-12-05 00:29:11,519 INFO verify cross-source: 1538 timestamps, plant match 1.0000, total match 1.0000
+2026-12-05 00:29:11,525 INFO verify report written to E:\Projects\LankaGrid-Forecast\reports\data_verification.md
+2026-12-05 00:30:50,716 INFO verify integrity: 397 files checked, 0 hash mismatches, 2 failed requests
+2026-12-05 00:30:53,433 INFO verify cross-endpoint: 63 days, firm agreement 67%
+2026-12-05 00:30:56,382 INFO verify cross-source: 1538 timestamps, plant match 1.0000, total match 1.0000
+2026-12-05 00:30:56,382 INFO verify report written to E:\Projects\LankaGrid-Forecast\reports\data_verification.md
