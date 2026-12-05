@@ -2,61 +2,62 @@
 
 ## 1. Integrity
 - Archived files checked: **397**
-- SHA-256 mismatches / failed requests: **2**
-  - FAILED REQUEST: api/metadata/latest-year .. status=200 (not saved: non-200 or unexpected body)
-  - FAILED REQUEST: api/metadata/latest-year .. status=200 (not saved: non-200 or unexpected body)
+- SHA-256 hash mismatches: **0**
+- Requests not archived (see manifest note): 2
+  - api/metadata/latest-year .. status=200 (CLIENT BUG (fixed 2026-12-05): valid scalar body {'data':2023} was rejected; re-fetched and saved in a later row)
+  - api/metadata/latest-year .. status=200 (CLIENT BUG (fixed 2026-12-05): valid scalar body {'data':2023} was rejected; re-fetched and saved in a later row)
 
 ## 2. Coverage (daily-generation-statistics)
-- Range: **2013-01-01 to 2026-12-04**, 5086 days, 0 missing calendar days, 4294 duplicate (date, plant) rows
-- Plant-days: 189,345; distinct plant IDs: 54; IDs not in current metadata: []
-- Negative values: 4; null values: 5299
+- Range: **2013-01-01 to 2026-12-04**, 5086 days, 0 missing calendar days, 0 duplicate (date, plant) rows
+- Plant-days: 185,051; distinct plant IDs: 54; IDs not in current metadata: []
+- Negative values: 4; null values: 5168
 
 | year | days | total_TWh | mean_GWh_per_day | median_plants |
 |---|---|---|---|---|
-| 2013 | 365 | 8.36 | 22.9 | 27.0 |
-| 2014 | 365 | 8.57 | 23.5 | 30.0 |
-| 2015 | 365 | 11.47 | 31.4 | 29.0 |
-| 2016 | 366 | 33.31 | 91.0 | 30.0 |
-| 2017 | 365 | 13.19 | 36.1 | 34.0 |
-| 2018 | 365 | 14.4 | 39.5 | 34.0 |
-| 2019 | 365 | 12.99 | 35.6 | 36.0 |
-| 2020 | 366 | 14.17 | 38.7 | 38.0 |
-| 2021 | 365 | 14.04 | 38.5 | 44.0 |
-| 2022 | 365 | 13.92 | 38.1 | 45.0 |
+| 2013 | 365 | 8.2 | 22.5 | 27.0 |
+| 2014 | 365 | 8.39 | 23.0 | 30.0 |
+| 2015 | 365 | 11.36 | 31.1 | 29.0 |
+| 2016 | 366 | 33.19 | 90.7 | 30.0 |
+| 2017 | 365 | 13.08 | 35.8 | 34.0 |
+| 2018 | 365 | 14.35 | 39.3 | 34.0 |
+| 2019 | 365 | 12.92 | 35.4 | 36.0 |
+| 2020 | 366 | 14.01 | 38.3 | 38.0 |
+| 2021 | 365 | 13.98 | 38.3 | 44.0 |
+| 2022 | 365 | 13.91 | 38.1 | 45.0 |
 | 2023 | 365 | 15.34 | 42.0 | 40.0 |
 | 2024 | 366 | 16.42 | 44.9 | 42.0 |
-| 2025 | 365 | 18.91 | 51.8 | 40.0 |
-| 2026 | 338 | 21.12 | 62.5 | 40.0 |
+| 2025 | 365 | 17.69 | 48.5 | 40.0 |
+| 2026 | 338 | 18.19 | 53.8 | 40.0 |
 
 ## 3. Composition by energy type (TWh per year)
 
 | year | BESS | Biomass and Waste Heat | Coal | Major Hydro | Mini Hydro (Estimated) | Mini Hydro (Telemetered) | Oil (CEB) | Oil (IPP) | Rooftop Solar (Est.) | Solar | Solar (Estimated) | Wind |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 2013 | 0.0 | 0.0 | 0.0 | 6.01 | 0.0 | 0.0 | 1.19 | 1.16 | 0.0 | 0.0 | 0.0 | 0.0 |
-| 2014 | 0.0 | 0.0 | 1.58 | 3.73 | 0.0 | 0.0 | 1.75 | 1.5 | 0.0 | 0.0 | 0.0 | 0.0 |
-| 2015 | 0.0 | 0.0 | 4.37 | 4.94 | 0.0 | 0.0 | 1.19 | 0.97 | 0.0 | 0.0 | 0.0 | 0.0 |
-| 2016 | 0.0 | 0.0 | 5.62 | 4.27 | 0.0 | 0.0 | 21.76 | 1.65 | 0.0 | 0.0 | 0.0 | 0.01 |
-| 2017 | 0.0 | 0.0 | 4.98 | 2.97 | 0.0 | 0.0 | 2.46 | 2.39 | 0.0 | 0.06 | 0.0 | 0.33 |
-| 2018 | 0.0 | 0.0 | 4.86 | 5.49 | 0.0 | 0.0 | 1.9 | 1.75 | 0.0 | 0.09 | 0.0 | 0.31 |
-| 2019 | 0.0 | 0.0 | 4.78 | 3.42 | 0.0 | 0.0 | 1.93 | 2.49 | 0.0 | 0.08 | 0.0 | 0.28 |
-| 2020 | 0.0 | 0.0 | 5.68 | 3.86 | 0.0 | 0.0 | 1.47 | 2.77 | 0.0 | 0.1 | 0.0 | 0.3 |
-| 2021 | 0.0 | 0.02 | 5.29 | 5.36 | 0.0 | 0.01 | 1.26 | 1.46 | 0.0 | 0.09 | 0.02 | 0.53 |
-| 2022 | 0.0 | 0.07 | 5.19 | 5.38 | 0.0 | 0.0 | 1.36 | 1.14 | 0.0 | 0.09 | 0.0 | 0.69 |
+| 2013 | 0.0 | 0.0 | 0.0 | 6.01 | 0.0 | 0.0 | 1.19 | 1.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| 2014 | 0.0 | 0.0 | 1.58 | 3.73 | 0.0 | 0.0 | 1.75 | 1.32 | 0.0 | 0.0 | 0.0 | 0.0 |
+| 2015 | 0.0 | 0.0 | 4.37 | 4.94 | 0.0 | 0.0 | 1.19 | 0.86 | 0.0 | 0.0 | 0.0 | 0.0 |
+| 2016 | 0.0 | 0.0 | 5.62 | 4.27 | 0.0 | 0.0 | 21.76 | 1.52 | 0.0 | 0.0 | 0.0 | 0.01 |
+| 2017 | 0.0 | 0.0 | 4.98 | 2.97 | 0.0 | 0.0 | 2.46 | 2.28 | 0.0 | 0.06 | 0.0 | 0.33 |
+| 2018 | 0.0 | 0.0 | 4.86 | 5.49 | 0.0 | 0.0 | 1.9 | 1.69 | 0.0 | 0.09 | 0.0 | 0.31 |
+| 2019 | 0.0 | 0.0 | 4.78 | 3.42 | 0.0 | 0.0 | 1.93 | 2.43 | 0.0 | 0.08 | 0.0 | 0.28 |
+| 2020 | 0.0 | 0.0 | 5.68 | 3.86 | 0.0 | 0.0 | 1.47 | 2.6 | 0.0 | 0.1 | 0.0 | 0.3 |
+| 2021 | 0.0 | 0.02 | 5.29 | 5.36 | 0.0 | 0.01 | 1.26 | 1.4 | 0.0 | 0.09 | 0.02 | 0.53 |
+| 2022 | 0.0 | 0.07 | 5.19 | 5.38 | 0.0 | 0.0 | 1.36 | 1.13 | 0.0 | 0.09 | 0.0 | 0.69 |
 | 2023 | 0.0 | 0.13 | 4.66 | 4.59 | 0.71 | 0.51 | 1.99 | 1.16 | 0.0 | 0.22 | 0.6 | 0.77 |
 | 2024 | 0.0 | 0.12 | 5.49 | 5.45 | 0.16 | 1.09 | 1.58 | 0.77 | 0.0 | 0.23 | 0.78 | 0.76 |
-| 2025 | 0.0 | 0.1 | 4.89 | 6.33 | 0.18 | 1.07 | 1.42 | 0.8 | 2.44 | 0.25 | 0.69 | 0.74 |
-| 2026 | -0.0 | 0.11 | 4.74 | 5.26 | 0.35 | 0.66 | 1.65 | 1.44 | 5.87 | 0.41 | 0.0 | 0.62 |
+| 2025 | 0.0 | 0.1 | 4.89 | 6.33 | 0.18 | 1.07 | 1.42 | 0.8 | 1.22 | 0.25 | 0.69 | 0.74 |
+| 2026 | -0.0 | 0.11 | 4.74 | 5.26 | 0.35 | 0.66 | 1.65 | 1.44 | 2.94 | 0.41 | 0.0 | 0.62 |
 
-## 4. Anomalous days (national total outside ±30 % of its 31-day rolling median)
+## 4. Anomalous days (national total outside +/-30 % of its 31-day rolling median)
 
 | year | anomalous_days |
 |---|---|
-| 2013 | 8 |
+| 2013 | 10 |
 | 2014 | 28 |
 | 2015 | 15 |
 | 2016 | 7 |
 | 2017 | 13 |
-| 2018 | 5 |
+| 2018 | 4 |
 | 2019 | 7 |
 | 2020 | 7 |
 | 2021 | 21 |
@@ -80,7 +81,8 @@ Largest single plant-day values (data-entry errors are obvious here):
 Compared only on complete local days (96 intervals) and per energy type, so that categories reported by only one endpoint are visible instead of hidden in a national total.
 
 - Complete days compared: 63
-- Metered firm plants (Coal, Major Hydro, Oil (CEB), Oil (IPP)): **67%** of year×type cells agree within ±5.0%
+- Metered firm plants (Coal, Major Hydro, Oil (CEB), Oil (IPP)), all years: **69%** of year x type cells agree within +/-5.0%
+- Metered firm plants, 2022 onward: **100%** of year x type cells agree within +/-5.0% (2018 to 2019 dispatch archives are mostly empty)
 
 | year | energy_type | dispatch_mwh | energy_mwh | diff_% |
 |---|---|---|---|---|
@@ -172,4 +174,4 @@ Compared only on complete local days (96 intervals) and per energy type, so that
 ## 6. Cross-source check: PUCSL (today) vs Zenodo archive (retrieved 2025)
 - Overlapping timestamps: 1538; matched (timestamp, plant) rows: 50,754
 - Identical plant-level values: **100.00%**; identical national totals per timestamp: **100.00%**
-- Differences at plant level come from PUCSL renumbering plant IDs (49→50, 61→106) since 2025.
+- Differences at plant level come from PUCSL renumbering plant IDs (49 to 50, 61 to 106) since 2025.

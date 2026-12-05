@@ -32,15 +32,24 @@ def verify_manifest(pucsl_dir: Path) -> pd.DataFrame:
 
 
 def load_plants(pucsl_dir: Path) -> pd.DataFrame:
-    """Latest plant metadata snapshot: id, name, energy type, nameplate capacity (MW)."""
+    """Latest plant metadata snapshot: id, name, energy type, nameplate capacity (MW).
+
+    PUCSL lists a few plants twice (differing only in coordinates). One row per plant is kept so
+    that joining this table onto the daily data cannot duplicate rows. A repeated id whose name,
+    type or capacity differ is an error.
+    """
     path = sorted((pucsl_dir / PLANTS_DIR).glob("snapshot_*.json"))[-1]
-    plants = read_json(path)["data"]
-    return pd.DataFrame([{
+    plants = pd.DataFrame([{
         "plant_id": p["id"],
         "plant_name": p["name"],
         "energy_type": p["powerPlantComplex"]["energyType"]["name"],
         "capacity_mw": p.get("capacityData"),
-    } for p in plants])
+    } for p in read_json(path)["data"]])
+    unique = plants.drop_duplicates()
+    if not unique["plant_id"].is_unique:
+        clashes = sorted(unique.loc[unique["plant_id"].duplicated(), "plant_id"])
+        raise ValueError(f"plant ids listed with conflicting details: {clashes}")
+    return unique.reset_index(drop=True)
 
 
 def load_daily_generation(pucsl_dir: Path) -> pd.DataFrame:

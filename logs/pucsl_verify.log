@@ -6,3 +6,19 @@
 2026-12-05 00:30:53,433 INFO verify cross-endpoint: 63 days, firm agreement 67%
 2026-12-05 00:30:56,382 INFO verify cross-source: 1538 timestamps, plant match 1.0000, total match 1.0000
 2026-12-05 00:30:56,382 INFO verify report written to E:\Projects\LankaGrid-Forecast\reports\data_verification.md
+2026-12-05 09:36:38,106 INFO verify integrity: 397 files checked, 0 hash mismatches, 2 failed requests
+2026-12-05 09:36:39,700 INFO verify cross-endpoint: 63 days, firm agreement 67%
+2026-12-05 09:36:41,798 INFO verify cross-source: 1538 timestamps, plant match 1.0000, total match 1.0000
+2026-12-05 09:36:41,800 INFO verify report written to E:\Projects\LankaGrid-Forecast\reports\data_verification.md
+2026-12-05 10:03:02,855 INFO verify integrity: 397 files checked, 0 hash mismatches, 2 failed requests
+2026-12-05 10:03:08,921 INFO verify cross-endpoint: 63 days, firm agreement 67%
+2026-12-05 10:03:15,417 INFO verify cross-source: 1538 timestamps, plant match 1.0000, total match 1.0000
+2026-12-05 10:03:15,417 INFO verify report written to E:\Projects\LankaGrid-Forecast\reports\data_verification.md
+2026-12-05 10:03:34,002 INFO verify integrity: 397 files checked, 0 hash mismatches, 2 failed requests
+2026-12-05 10:03:35,380 INFO verify cross-endpoint: 63 days, firm agreement 69%
+2026-12-05 10:03:37,124 INFO verify cross-source: 1538 timestamps, plant match 1.0000, total match 1.0000
+2026-12-05 10:03:37,124 INFO verify report written to E:\Projects\LankaGrid-Forecast\reports\data_verification.md
+2026-12-05 10:22:29,308 INFO verify integrity: 397 files checked, 0 hash mismatches, 2 failed requests
+2026-12-05 10:22:30,596 INFO verify cross-endpoint: 63 days, firm agreement 69%
+2026-12-05 10:22:32,234 INFO verify cross-source: 1538 timestamps, plant match 1.0000, total match 1.0000
+2026-12-05 10:22:32,236 INFO verify report written to E:\Projects\LankaGrid-Forecast\reports\data_verification.md
