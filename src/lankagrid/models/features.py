@@ -137,20 +137,24 @@ def days_from_new_year(index: pd.DatetimeIndex, cfg: FeatureConfig) -> pd.Series
 def calendar_features(df: pd.DataFrame, elections: pd.DatetimeIndex, cfg: FeatureConfig) -> pd.DataFrame:
     """Everything known in advance for the forecast day, plus whether its same weekday lags were unusual."""
     idx = df.index
-    doy = idx.dayofyear.to_numpy() - 1
-    year_len = np.where(idx.is_leap_year, 366, 365)
+    # Position in the year as a fraction of that year's length, so 29 February in a leap year and
+    # 31 December to 1 January move smoothly.
+    year_pos = (idx.dayofyear.to_numpy() - 1) / np.where(idx.is_leap_year, 366, 365)
     htype = holiday_type(df)
     from_ny = days_from_new_year(idx, cfg)
     election = pd.Series(idx.isin(elections), index=idx)
     out = pd.DataFrame({
         "day_of_week": idx.dayofweek, "month": idx.month,
-        "doy_sin": np.sin(2 * np.pi * doy / year_len), "doy_cos": np.cos(2 * np.pi * doy / year_len),
         "holiday_type": htype, "days_from_new_year": from_ny,
         "is_election_day": election,
         "is_bridge_day": df["is_bridge_day"], "is_day_before_holiday": df["is_day_before_holiday"],
         "is_day_after_holiday": df["is_day_after_holiday"], "is_year_end_period": df["is_year_end_period"],
         "monsoon_season": pd.Categorical(df["monsoon_season"], categories=MONSOONS),
     }, index=idx)
+    for k in range(1, cfg.yearly_harmonics + 1):
+        suffix = "" if k == 1 else str(k)
+        out.insert(2 * k, f"doy_sin{suffix}", np.sin(2 * np.pi * k * year_pos))
+        out.insert(2 * k + 1, f"doy_cos{suffix}", np.cos(2 * np.pi * k * year_pos))
     unusual = (htype != "none") | from_ny.notna() | election | df["is_year_end_period"].astype(bool)
     out["lag_2_unusual"] = unusual.shift(cfg.min_lag, fill_value=False)
     out["lag_7_unusual"] = unusual.shift(7, fill_value=False)
@@ -191,6 +195,8 @@ def feature_spec(features: pd.DataFrame, cfg: FeatureConfig) -> pd.DataFrame:
             return "context", "announcement", "Event in force on the forecast day (training context, none in the test year)"
         text = {"day_of_week": "0 Monday to 6 Sunday", "month": "Month 1 to 12",
                 "doy_sin": "Position in the year (sine)", "doy_cos": "Position in the year (cosine)",
+                **{f"doy_{f}{k}": f"Yearly cycle, harmonic {k} ({'sine' if f == 'sin' else 'cosine'})"
+                   for k in range(2, cfg.yearly_harmonics + 1) for f in ("sin", "cos")},
                 "holiday_type": "Kind of holiday, see HOLIDAY_TYPES",
                 "days_from_new_year": f"Days from Avurudu New Year day, empty outside -{cfg.avurudu_days_before} to +{cfg.avurudu_days_after}",
                 "is_election_day": "National election polling day",
@@ -202,7 +208,13 @@ def feature_spec(features: pd.DataFrame, cfg: FeatureConfig) -> pd.DataFrame:
 
 
 def build_features(df: pd.DataFrame, elections: pd.DatetimeIndex, cfg: FeatureConfig) -> FeatureSet:
-    """All model inputs for every date in df. Rows with an empty target are kept for history only."""
+    """All model inputs for every date in df. Rows with an empty target are kept for history only.
+
+    Lags are row shifts, so df must hold every calendar day once, in order (leap days included).
+    """
+    expected = pd.date_range(df.index.min(), df.index.max(), freq="D")
+    if not df.index.equals(expected):
+        raise ValueError("df must have one row for every calendar day, in order, for lags to be correct")
     history = causal_history(df, cfg)
     features = pd.concat([history_features(history, cfg), calendar_features(df, elections, cfg),
                           context_features(df)], axis=1)

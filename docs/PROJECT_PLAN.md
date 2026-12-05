@@ -75,8 +75,8 @@ Done. See `docs/DATA_PROVENANCE.md`, `docs/data_acquisition_log.md` and `reports
   when a day ahead forecast is made.
 - History is rebuilt with past only cleaning rules (`causal_history`), using the new dataset column
   `firm_plants_missing_past`.
-- 41 features: lags 2, 7, 14, 21, 28 and 364, same weekday mean and median, rolling 7 and 28 day statistics,
-  ratios to the 28 day level, Sri Lankan holiday type, days from Avurudu New Year, election days
+- 43 features: lags 2, 7, 14, 21, 28 and 364, same weekday mean and median, rolling 7 and 28 day statistics,
+  ratios to the 28 day level, two yearly sine and cosine pairs, Sri Lankan holiday type, days from Avurudu New Year, election days
   (`data/external/sri_lanka_elections.csv`), days around holidays, monsoon season, flags for unusual lag days,
   and event context.
 - Leakage: a perturbation test corrupts all data newer than t-2 and confirms no feature changes.

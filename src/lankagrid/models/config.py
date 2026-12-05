@@ -47,6 +47,7 @@ class FeatureConfig:
     max_fill_gap: int = 14
     avurudu_days_before: int = 7
     avurudu_days_after: int = 10
+    yearly_harmonics: int = 2            # sine and cosine pairs for the yearly cycle (notebook 04, section 3.4)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "lags", tuple(int(v) for v in self.lags))
@@ -61,6 +62,8 @@ class FeatureConfig:
             raise ValueError("the 28 day rolling mean is the level used by relative features")
         if not 0 < self.anomaly_band < 1 or self.anomaly_window < 7:
             raise ValueError("anomaly_band must be a fraction and anomaly_window at least 7 days")
+        if not 1 <= self.yearly_harmonics <= 6:
+            raise ValueError("yearly_harmonics must be between 1 and 6")
         if self.same_weekday_weeks < 1 or self.max_fill_gap < 0:
             raise ValueError("same_weekday_weeks must be >= 1 and max_fill_gap >= 0")
 

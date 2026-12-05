@@ -141,6 +141,24 @@ def test_feature_spec_covers_every_feature_once():
     assert history["newest data used"].map(lambda s: int(s.split("-")[1]) >= CFG.min_lag).all()
 
 
+def test_build_features_refuses_a_gap_in_the_daily_index():
+    df = processed_frame()
+    with pytest.raises(ValueError, match="every calendar day"):
+        F.build_features(df.drop(df.index[50]), pd.DatetimeIndex([]), CFG)
+
+
+def test_yearly_terms_are_smooth_over_leap_day_and_new_year():
+    df = processed_frame(start="2023-12-25", days=440)
+    cal = F.calendar_features(df, pd.DatetimeIndex([]), CFG)
+    pos = np.arctan2(cal["doy_sin"], cal["doy_cos"])
+    step = np.angle(np.exp(1j * pos.diff().dropna()))  # daily step around the circle
+    assert np.allclose(step, 2 * np.pi / 365, rtol=0.01, atol=2 * np.pi * (1 / 365 - 1 / 366) + 1e-9)
+    assert cal.at[pd.Timestamp("2024-02-29"), "doy_sin"] > cal.at[pd.Timestamp("2024-02-28"), "doy_sin"]
+    assert {"doy_sin2", "doy_cos2"} <= set(cal.columns) and "doy_sin3" not in cal.columns
+    lag = F.build_features(df, pd.DatetimeIndex([]), CFG)
+    assert lag.features.at[pd.Timestamp("2024-03-05"), "lag_7"] == lag.history.at[pd.Timestamp("2024-02-27"), "history_gwh"]
+
+
 def test_folds_expand_and_never_touch_the_test_year():
     dates = pd.date_range("2016-01-01", "2026-12-03")
     cfg = SplitConfig()

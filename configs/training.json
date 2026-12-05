@@ -15,6 +15,7 @@
     "anomaly_band": 0.30,
     "max_fill_gap": 14,
     "avurudu_days_before": 7,
-    "avurudu_days_after": 10
+    "avurudu_days_after": 10,
+    "yearly_harmonics": 2
   }
 }
