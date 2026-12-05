@@ -187,3 +187,12 @@ def test_folds_fail_loudly_when_a_fold_is_empty():
 def test_split_config_rejects_folds_inside_the_test_year():
     with pytest.raises(ValueError):
         SplitConfig(cv_validation_starts=("2021-01-01", "2026-01-01"))
+
+
+def test_scale_free_features_drop_gwh_history_only():
+    spec = F.build_features(processed_frame(), pd.DatetimeIndex([]), CFG).spec
+    level = F.level_features(spec)
+    free = F.scale_free_features(spec)
+    assert {"lag_7", "roll_mean_28", "roll_std_28", "same_weekday_median", "lag_364"} <= set(level)
+    assert {"lag_7_rel", "lag_364_rel", "filled_share_28", "holiday_type", "is_load_shedding"} <= set(free)
+    assert not set(level) & set(free) and len(level) + len(free) == len(spec)

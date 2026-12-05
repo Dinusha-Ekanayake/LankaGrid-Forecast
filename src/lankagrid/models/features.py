@@ -266,3 +266,19 @@ def _same(a: object, b: object) -> bool:
     if isinstance(a, (int, float, np.number)) and isinstance(b, (int, float, np.number)):
         return bool(np.isclose(a, b, rtol=1e-12, atol=1e-12))
     return a == b
+
+
+def level_features(spec: pd.DataFrame) -> list[str]:
+    """History features measured in GWh (lags, rolling statistics), as opposed to ratios to the recent level."""
+    history = spec[spec["group"] == "history"]["feature"]
+    return [f for f in history if not f.endswith("_rel") and f != "filled_share_28"]
+
+
+def scale_free_features(spec: pd.DataFrame) -> list[str]:
+    """Inputs for models of the ratio target: everything except the history features measured in GWh.
+
+    The ratio target removes the level, so inputs in GWh would let a model learn a level dependence that
+    does not carry over to a test year above every training year (notebook 04, section 5).
+    """
+    level = set(level_features(spec))
+    return [f for f in spec["feature"] if f not in level]
