@@ -62,7 +62,7 @@ python scripts/verify_pucsl_data.py                    # checks + tidy tables + 
 | Check | Result |
 |---|---|
 | **Integrity:** archived files vs manifest SHA-256 | 397 files, **0 mismatches** |
-| **Completeness:** daily statistics 2013–2026 | **0 missing calendar days**. 4,294 duplicate (date, plant) rows, **all byte-identical copies** (dropped). |
+| **Completeness:** daily statistics 2013–2026 | **0 missing calendar days** and **0 duplicate (date, plant) rows** in 185,051 plant-days. (An earlier count of 4,294 duplicates was a bug in our own code, see the acquisition log step 25.) |
 | **Cross-source:** PUCSL now vs Zenodo archive (2025) | 1,538 overlapping 15-minute timestamps, 50,754 plant readings: **100 % identical**; national totals 100 % identical |
 | **Cross-endpoint:** daily statistics vs 15-minute dispatch, metered firm plants (coal, major hydro, oil) | **2022–2026: within ±5 %** in every year and plant type (most within ±3 %). 2018–2019 dispatch archives are largely empty, and the 2021 sample week has one bad day. |
 | **Plausibility** | 2023 = 15.3 TWh and 2024 = 16.4 TWh, about 42–45 GWh/day, in line with Sri Lanka's national electricity generation (~15–17 TWh/yr). Compare with the CEB Statistical Digest before citing exact figures. |

@@ -40,23 +40,26 @@ Each phase ends with one or more commits, so the history shows steady progress.
 ### Phase 0: Data acquisition and verification ✅
 Done. See `docs/DATA_PROVENANCE.md`, `docs/data_acquisition_log.md` and `reports/data_verification.md`.
 
-### Phase 1: Cleaning and target definition (~2 h)
-- `src/lankagrid/data/clean.py` plus tests:
-  - drop the exact-duplicate rows;
-  - **target = metered grid generation:** the sum over plant types that are actually metered, *excluding*
-    `Rooftop Solar (Est.)`, `Solar (Estimated)` and `Mini Hydro (Estimated)`. These estimated series start at
-    different dates and would add artificial jumps in level;
-  - mask anomalous days (outside ±30 % of the 31-day rolling median) as missing; do not invent values for them;
-  - flag event periods: COVID lockdowns (2020-03-20 → 2020-05-11, 2021-05-13 → 2021-06-21, 2021-08-20 → 2021-10-01)
-    and the 2022 load shedding (2022-02 → 2022-10). Check these dates against news or CEB sources before final use.
-- **Decide the training window** from EDA. Candidates: 2017→2026 (more seasons, more noise) or 2022→2026
-  (cleanest, about 1,800 days). Default: start in 2018, mask anomalies, and run a 2022+ ablation.
-- Output: `data/processed/lka_daily_generation.csv`.
+### Phase 1: Raw EDA (notebook 01) ✅
+- `notebooks/01_raw_data_eda.ipynb`: file format checks, plant inventory, missing values, duplicates,
+  distributions, abnormal plant values, changes in reporting scope, the national total, abnormal days,
+  Sri Lankan events (blackouts, load shedding, plant failures, cyclone, COVID, fuel crisis), calendar effects
+  (Poya, Avurudu, Vesak, year end), agreement with other sources, a quality scorecard and a findings table.
+- Figures in `reports/figures/01_raw_eda/`.
 
-### Phase 2: Exploratory analysis (~1.5 h)
-- `notebooks/01_eda.ipynb`: trend, weekly and annual seasonality, the Poya/holiday effect, the weather
-  relationship, the anomaly map, and the generation mix (hydro vs thermal by monsoon).
-- Figures go into `report/figures/` for the report and slides.
+### Phase 2: Preprocessing (notebook 02) and processed EDA (notebook 03)
+- `notebooks/02_data_preprocessing.ipynb`, using `src/lankagrid/data/` (quality, calendar_lk, events), all tested.
+  No EDA in this notebook, only steps, checks and a validation section that must pass.
+  - flag implausible plant values and leave them out of the sums;
+  - **target = core metered generation** (coal, major hydro, oil, wind, utility solar) from 21 April 2014.
+    Estimated and later added sources are kept as separate columns;
+  - Sri Lankan calendar (Poya, public and special holidays, Avurudu, Vesak, year end, bridge days, monsoons);
+  - grid events: blackouts and the cyclone are masked, load shedding, lockdowns and fuel restrictions are flagged;
+  - a day status column; the target is left empty on bad days, and a separately marked seasonal fill is used
+    only for lag history.
+  - Output: `data/processed/lka_daily_generation.csv`, a data dictionary and a summary with SHA-256.
+- `notebooks/03_processed_eda.ipynb`: before and after comparison, trend, weekly and annual seasonality,
+  holiday and event effects, autocorrelation, and **the choice of training window**.
 
 ### Phase 3: Features (~2 h)
 - `src/lankagrid/features.py` plus tests (shared by training and the app, so the two cannot drift apart):
