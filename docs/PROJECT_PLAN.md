@@ -68,15 +68,19 @@ Done. See `docs/DATA_PROVENANCE.md`, `docs/data_acquisition_log.md` and `reports
   ablation. Predict relative to the recent level because the test year is above every training year.
   Baseline to beat: MAPE 5.3 % (mean of the last 4 same weekdays).
 
-### Phase 3: Features (~2 h)
-- `src/lankagrid/features.py` plus tests (shared by training and the app, so the two cannot drift apart):
-  - calendar: day of week, month, day of year (sin/cos), weekend, **Sri Lankan public, bank and Poya holidays**
-    (the `holidays` package, `LK`), and the day before or after a holiday;
-  - lags: t-1, t-2, t-7, t-14, t-364; rolling 7- and 28-day mean and standard deviation (all shifted, so no leakage);
-  - weather: Open-Meteo historical archive (free, no key): daily max/mean temperature, rainfall and humidity for
-    Colombo, plus a population-weighted average with Kandy and Jaffna if time allows. Record the source and
-    retrieval in the acquisition log in the same way as the PUCSL data;
-  - event flags from Phase 1.
+### Phase 3: Features ✅ (notebook 04, sections 1 to 3)
+- `src/lankagrid/models/features.py`, `config.py`, `split.py` plus tests, shared by the notebook, the training
+  script and the app so they cannot drift apart. Settings in `configs/training.json`.
+- **History stops at t-2.** The archive shows PUCSL publishes a day only after it ends, so t-1 is not available
+  when a day ahead forecast is made.
+- History is rebuilt with past only cleaning rules (`causal_history`), using the new dataset column
+  `firm_plants_missing_past`.
+- 41 features: lags 2, 7, 14, 21, 28 and 364, same weekday mean and median, rolling 7 and 28 day statistics,
+  ratios to the 28 day level, Sri Lankan holiday type, days from Avurudu New Year, election days
+  (`data/external/sri_lanka_elections.csv`), days around holidays, monsoon season, flags for unusual lag days,
+  and event context.
+- Leakage: a perturbation test corrupts all data newer than t-2 and confirms no feature changes.
+- Weather was left out of version 1: it would need weather forecasts at prediction time. Listed as future work.
 
 ### Phase 4: Modelling and tuning (~3 h)
 - **Split:** chronological. Train → validation via `TimeSeriesSplit` (expanding window); the **last 12 months
