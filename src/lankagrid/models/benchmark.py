@@ -26,6 +26,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "reports" / "benchmark"
+# Most expensive first, so the slowest studies do not run alone at the end of the benchmark.
+COST_ORDER = ("gaussian process", "adaboost", "random forest", "catboost", "extra trees", "lightgbm", "xgboost",
+              "svr", "decision tree", "ridge")
+# Identifies the tuning protocol. A saved result is reused only when it was produced under the same protocol.
+PROTOCOL = "tpe-10-start, median pruning after fold 2"
 RULE_BASED = {"weekly naive": "lag_7", "weekday mean": "same_weekday_mean", "weekday median": "same_weekday_median"}
 
 
@@ -65,7 +70,7 @@ def save_summary(item: dict, budget: int) -> dict:
     """Record a finished model at once, so that an interrupted run can resume without repeating it."""
     path = OUT / "summaries" / f"{_slug(item['model'])}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({**item, "trial_budget": budget}, indent=1, default=str) + "\n")
+    path.write_text(json.dumps({**item, "trial_budget": budget, "protocol": PROTOCOL}, indent=1, default=str) + "\n")
     return item
 
 
@@ -74,13 +79,20 @@ def completed(budget: int) -> dict:
     done = {}
     for path in sorted((OUT / "summaries").glob("*.json")):
         item = json.loads(path.read_text())
-        if item.get("trial_budget") == budget and (OUT / "forecasts" / f"{path.stem}.csv").exists():
+        same = item.get("trial_budget") == budget and item.get("protocol") == PROTOCOL
+        if (same or item["rank"] == 0) and (OUT / "forecasts" / f"{path.stem}.csv").exists():
             done[item["model"]] = item
     return done
 
 
 def tune(name: str, trials: int, threads: int) -> dict:
-    """Run one Optuna study for one model, then refit its best parameters and save the forecasts."""
+    """Run one Optuna study for one model, then refit its best parameters and save the forecasts.
+
+    Each trial is scored fold by fold. After the second fold a trial whose running mean MAE is worse than the
+    median of earlier trials at the same fold is stopped (median pruning), which saves computation without
+    changing how the best trial is chosen: only trials scored on all folds can be best.
+    """
+    import numpy as np
     import optuna
 
     from lankagrid.models import evaluate as E
@@ -95,25 +107,35 @@ def tune(name: str, trials: int, threads: int) -> dict:
     else:
         sampler = optuna.samplers.TPESampler(seed=seed, n_startup_trials=10)
         n_trials = trials
+    pruner = optuna.pruners.MedianPruner(n_startup_trials=10, n_warmup_steps=1)
 
     def run(params):
         factory = model_factory(name, params, data["X"], data["features"], seed, threads)
         return E.cross_validate(factory, data["X"], data["y"], data["folds"])
 
     def objective(trial):
-        mae = E.fold_metrics(run(spec.space(trial)), data["scales"])["MAE"]
-        for fold, value in mae.items():
-            trial.set_user_attr(f"fold {fold} MAE", float(value))
-        return float(mae.mean())
+        params = spec.space(trial)
+        factory = model_factory(name, params, data["X"], data["features"], seed, threads)
+        scores = []
+        for i, fold in enumerate(data["folds"], start=1):
+            preds = E.cross_validate(factory, data["X"], data["y"], [fold])
+            scores.append(float((preds["forecast"] - preds["actual"]).abs().mean()))
+            trial.set_user_attr(f"fold {i} MAE", scores[-1])
+            trial.report(float(np.mean(scores)), step=i)
+            if trial.should_prune():
+                raise optuna.TrialPruned()
+        return float(np.mean(scores))
 
     started = time.time()
-    study = optuna.create_study(study_name=name, direction="minimize", sampler=sampler)
+    study = optuna.create_study(study_name=name, direction="minimize", sampler=sampler, pruner=pruner)
     study.optimize(objective, n_trials=n_trials)
     best = study.best_trial
     save_forecasts(name, run(best.params))
-    trials_table = study.trials_dataframe(attrs=("number", "value", "params", "user_attrs", "duration"))
+    trials_table = study.trials_dataframe(attrs=("number", "value", "params", "user_attrs", "duration", "state"))
     trials_table.assign(model=name).to_csv(OUT / "trials" / f"{name.replace(' ', '_')}.csv", index=False)
-    return save_summary({"model": name, "rank": spec.rank, "trials": len(study.trials), "best_trial": best.number,
+    pruned = sum(t.state == optuna.trial.TrialState.PRUNED for t in study.trials)
+    return save_summary({"model": name, "rank": spec.rank, "trials": len(study.trials), "pruned": pruned,
+                         "best_trial": best.number,
                          "cv_mae": best.value, "params": best.params, "seconds": round(time.time() - started, 1),
                          "sampler": type(sampler).__name__}, trials)
 
@@ -170,18 +192,19 @@ def classical(budget: int) -> list[dict]:
     return results
 
 
-def run_benchmark(trials: int = 40, workers: int = 10, models: list[str] | None = None,
+def run_benchmark(trials: int = 40, workers: int = 6, threads: int = 2, models: list[str] | None = None,
                   log: Callable[[str], None] | None = None, resume: bool = True) -> dict:
     """Tune every model in parallel, then the combinations. Saves forecasts, trials and benchmark.json.
 
     With resume, models already finished under the same trial budget (for example before an interruption)
     are loaded from reports/benchmark/summaries instead of being tuned again, and the log says so.
+    workers x threads sets the CPU load. The default (12 of the threads of a 20 thread laptop CPU) leaves
+    thermal headroom for a long run.
     """
     from lankagrid.models.candidates import SPECS
 
     log = log or (lambda message: print(message, flush=True))
-    names = models or list(SPECS)
-    threads = max(1, (os.cpu_count() or 2) // workers)
+    names = sorted(models or list(SPECS), key=lambda n: COST_ORDER.index(n) if n in COST_ORDER else len(COST_ORDER))
     for variable in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
         os.environ[variable] = str(threads)  # inherited by the worker processes, avoids oversubscription
     src = str(ROOT / "src")
@@ -195,9 +218,10 @@ def run_benchmark(trials: int = 40, workers: int = 10, models: list[str] | None 
         log(f"{name:28s} loaded from a completed earlier run")
     classical_names = [*RULE_BASED, "seasonal arima"]
     with ProcessPoolExecutor(max_workers=workers) as pool:
-        jobs = [pool.submit(tune, name, trials, threads) for name in names if name not in results]
+        jobs = []
         if not all(name in results for name in classical_names):
-            jobs.append(pool.submit(classical, trials))
+            jobs.append(pool.submit(classical, trials))  # the seasonal ARIMA is long, so it starts first
+        jobs += [pool.submit(tune, name, trials, threads) for name in names if name not in results]
         for job in as_completed(jobs):
             result = job.result()
             for item in result if isinstance(result, list) else [result]:
@@ -206,12 +230,13 @@ def run_benchmark(trials: int = 40, workers: int = 10, models: list[str] | None 
     learned = {k: v for k, v in results.items() if "params" in v}
     combined = ("average of complex models", "stacking of complex models")
     if not all(name in results for name in combined):
-        for item in combinations(learned, threads=os.cpu_count() or 1):
+        for item in combinations(learned, threads=workers * threads):
             results[item["model"]] = save_summary(item, trials)
             log(f"{item['model']:28s} finished after {time.time() - started:6.0f} s")
 
     data = load()
     info = {"protocol": {"trials_per_model": trials, "sampler": "TPE, 10 random start trials",
+                         "pruning": "median pruning of the running mean MAE after fold 2, from trial 11",
                          "objective": "mean validation MAE over the folds (GWh)", "seed": data["cfg"].seed,
                          "folds": len(data["folds"]), "target": "ratio", "features": data["features"]},
             "dataset_sha256": data["digest"], "cpu_threads": os.cpu_count(), "workers": workers,
