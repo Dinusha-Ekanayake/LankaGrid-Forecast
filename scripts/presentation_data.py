@@ -44,6 +44,21 @@ def dataset(df: pd.DataFrame, y: pd.Series) -> dict:
             "monthly": {"labels": [f"{d:%Y-%m}" for d in monthly.index], "gwh": [None if pd.isna(v) else round(float(v), 2) for v in monthly]}}
 
 
+SOURCES = {"Hydro": ["major_hydro_mwh", "mini_hydro_mwh"], "Coal": ["coal_mwh"], "Oil": ["oil_mwh"],
+           "Solar": ["solar_mwh"], "Wind and other": ["wind_mwh", "biomass_mwh", "battery_mwh"]}
+
+
+def mix(df: pd.DataFrame) -> dict:
+    """Mean daily generation by source and year (GWh), on trusted days only, 2015 to the last year."""
+    days = df[df["generation_mwh"].notna()]
+    yearly = pd.DataFrame({name: days[cols].sum(axis=1) for name, cols in SOURCES.items()}).groupby(days.index.year).mean() / 1000
+    yearly = yearly.loc[2015:]
+    latest = yearly.index[yearly.index < df.index.max().year].max()
+    share = (yearly.loc[latest] / yearly.loc[latest].sum() * 100).round(0)
+    return {"years": [str(y) for y in yearly.index], "series": {k: yearly[k].round(2).tolist() for k in yearly},
+            "latest_year": int(latest), "share": {k: int(v) for k, v in share.items()}, "peak_gwh": round(float(days["generation_mwh"].max() / 1000), 1)}
+
+
 def patterns(X: pd.DataFrame, y: pd.Series) -> dict:
     ratio = (y / recent_level(X)).dropna()
     days = X.loc[ratio.index]
@@ -101,7 +116,7 @@ def main() -> None:
     board = leaderboard(data)
     test = optional("test_results.json")
     selected = board["selected"]
-    out = {"dataset": dataset(df, data["y"]), "patterns": patterns(data["X"], data["y"]), "leaderboard": board,
+    out = {"dataset": dataset(df, data["y"]), "patterns": patterns(data["X"], data["y"]), "mix": mix(df), "leaderboard": board,
            "features": len(json.loads((ROOT / "models" / "selected_features.json").read_text())["features"]),
            "folds": len(data["folds"]), "selected": selected, "selected_name": pretty(selected),
            "test": test, "explain": optional("explain.json")}

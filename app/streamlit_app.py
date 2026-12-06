@@ -146,7 +146,7 @@ def model_tab(bundle: S.Bundle) -> None:
     table = comparison_table()
     if table is not None:
         st.markdown("**Validation results of all candidates** (mean over the five years, GWh unless stated).")
-        st.dataframe(table.rename(columns={"model": "Model", "rank": "Complexity", "MAPE": "MAPE %", "skill": "Skill vs weekday mean"}),
+        st.dataframe(table.drop(columns="skill").rename(columns={"model": "Model", "rank": "Complexity", "MAPE": "MAPE %"}),
                      hide_index=True, width="stretch")
     test = bundle.metadata.get("test_metrics")
     if test:

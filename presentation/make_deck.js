@@ -5,7 +5,7 @@ const path = require("path");
 const pptxgen = require("pptxgenjs");
 
 const D = JSON.parse(fs.readFileSync(path.join(__dirname, "deck_data.json"), "utf8"));
-const OUT = path.join(__dirname, "LankaGrid_Forecast.pptx");
+const OUT = path.join(__dirname, process.env.DECK_OUT || "LankaGrid_Forecast.pptx");
 const APPLY_THEME = process.argv[2];
 
 const THEME = {
@@ -135,7 +135,29 @@ const errorShare = (best.mae / ds.mean_gwh) * 100;
     + "never used for training or scoring. The dip in 2022 is the fuel crisis with power cuts.");
 }
 
-// 4. Patterns
+// 4. Power mix
+{
+  const m = D.mix;
+  const s = content("Where the power comes from");
+  const colours = [HEX.teal, HEX.navy, HEX.amber, "829AB1", "BCCCDC"];
+  s.addChart(pres.charts.BAR, Object.entries(m.series).map(([name, values]) => ({ name, labels: m.years, values })), {
+    x: 0.4, y: 1.0, w: 6.3, h: 4.0, barDir: "col", barGrouping: "stacked", ...chartText(), showLegend: true, legendPos: "b",
+    legendFontSize: 10, legendFontFace: "+mn-lt", legendColor: HEX.muted, chartColors: colours, showTitle: true,
+    title: "Mean daily generation by source (GWh)", valAxisLabelFormatCode: "0", barGapWidthPct: 40, objectName: "mix chart" });
+  const cards = [[`${m.share.Hydro}%`, `hydro share in ${m.latest_year}, set by rainfall`], [`${m.share.Coal}%`, "coal, the main firm source"],
+                 [`${m.share.Oil}%`, "oil, the costly balancing source"], [`${m.peak_gwh} GWh`, "highest single day on record"]];
+  cards.forEach(([v, l], i) => {
+    const y = 1.0 + i * 1.0;
+    card(s, 7.0, y, 2.5, 0.88, `mix card ${i + 1}`);
+    s.addText(v, { x: 7.15, y: y + 0.05, w: 2.2, h: 0.4, fontSize: 20, bold: true, color: C.accent2, fontFace: THEME.headFontFace, margin: 0, valign: "middle", isTextBox: true, objectName: `mix value ${i + 1}` });
+    s.addText(l, { x: 7.15, y: y + 0.45, w: 2.2, h: 0.38, fontSize: 11, color: C.text1, margin: 0, valign: "top", isTextBox: true, objectName: `mix label ${i + 1}` });
+  });
+  s.addNotes("About 20 seconds. This is where the electricity comes from, mean daily generation by source. Hydro depends on rainfall, "
+    + "coal is the firm base, and oil fills the gaps, so planners need the next day's total to decide how much of each to run. "
+    + "Daily generation is used as the measure of national electricity use.");
+}
+
+// 5. Patterns
 {
   const w = D.patterns.weekday, h = D.patterns.holiday;
   const s = content("Generation follows the week and holidays");
@@ -197,17 +219,17 @@ const errorShare = (best.mae / ds.mean_gwh) * 100;
   const hidden = ["weekly naive", "weekday median", "bagged trees", "adaboost", "random forest"];
   const shown = rows.filter((r) => !hidden.includes(r.key));
   const kind = (r) => (r.rank >= 4 ? "Combination" : r.rank === 3 ? "Complex" : "Baseline");
-  const head = ["Model", "Type", "MAE", "RMSE", "MAPE %", "R2", "Skill"].map((t, i) => ({ text: t, options: { bold: true, color: "FFFFFF", fill: { color: HEX.navy }, align: i < 2 ? "left" : "right" } }));
+  const head = ["Model", "Type", "MAE", "RMSE", "MAPE %", "R2"].map((t, i) => ({ text: t, options: { bold: true, color: "FFFFFF", fill: { color: HEX.navy }, align: i < 2 ? "left" : "right" } }));
   const body = shown.map((r) => {
     const hit = r.key === D.selected;
     const o = (align) => ({ align, bold: hit, fill: { color: hit ? "FCEFC7" : "FFFFFF" }, color: HEX.navy });
     return [{ text: r.name.replace(" of complex models", ""), options: o("left") }, { text: kind(r), options: o("left") },
       { text: fmt(r.mae), options: o("right") }, { text: fmt(r.rmse), options: o("right") }, { text: fmt(r.mape, 1), options: o("right") },
-      { text: fmt(r.r2), options: o("right") }, { text: `${Math.round(r.skill * 100)}%`, options: o("right") }];
+      { text: fmt(r.r2), options: o("right") }];
   });
-  s.addTable([head, ...body], { x: 0.5, y: 0.95, w: 9.0, colW: [3.3, 1.5, 0.85, 0.85, 0.9, 0.8, 0.8], rowH: 0.25, fontSize: 11,
+  s.addTable([head, ...body], { x: 0.5, y: 0.95, w: 9.0, colW: [3.6, 1.6, 0.95, 0.95, 1.0, 0.9], rowH: 0.25, fontSize: 11,
     fontFace: "Calibri", border: { type: "solid", pt: 0.5, color: HEX.grid }, valign: "middle", margin: [0, 0.08, 0, 0.08], objectName: "model table" });
-  s.addText("MAE and RMSE in GWh, mean of five validation years. Skill: error reduction against the weekday mean. Five more models in notebook 05.",
+  s.addText("MAE and RMSE in GWh, mean of five validation years. Five more models in notebook 05.",
     { x: 0.5, y: 4.78, w: 9.0, h: 0.25, fontSize: 10, color: HEX.muted, margin: 0, isTextBox: true, objectName: "table note" });
   s.addNotes(`About 40 seconds. Lower error is better. The combinations of complex models lead, and the selection rule picks ${best.name.toLowerCase()} `
     + `at ${fmt(best.mae)} GWh MAE, ${Math.round((1 - best.mae / ref.mae) * 100)}% below the weekday mean baseline. A single decision tree, one of the baselines, is clearly worse. `
@@ -236,7 +258,7 @@ const errorShare = (best.mae / ds.mean_gwh) * 100;
        [test.interval ? `${Math.round(test.interval.coverage * 100)}%` : "n/a",
         test.interval ? `of days inside the ${Math.round(test.interval.level * 100)}% prediction interval` : "prediction interval"]]
     : [[`${fmt(best.mae)} GWh`, "validation mean absolute error"], [fmt(fin.r2), "validation R squared, mean of five years"],
-       [`${Math.round(fin.skill_vs_weekday_mean * 100)}%`, "skill over the weekday mean baseline"]];
+       [`${Math.round(fin.skill_vs_weekday_mean * 100)}%`, "lower error than the weekday mean baseline"]];
   cards.forEach(([v, l], i) => {
     const x = 5.3 + (i % 2) * 2.15, y = 1.05 + Math.floor(i / 2) * 1.6;
     card(s, x, y, 2.0, 1.4, `metric ${i + 1} card`);
