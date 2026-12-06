@@ -38,7 +38,7 @@ class Bundle:
 
 def save_bundle(bundle: Bundle, path: Path = BUNDLE) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump(bundle, path)
+    joblib.dump(bundle, path, compress=3)
 
 
 def load_bundle(path: Path = BUNDLE) -> Bundle:

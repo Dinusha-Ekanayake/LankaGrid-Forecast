@@ -160,3 +160,33 @@ class ModelCombination:
                                self.weights_["ordinary"].to_numpy())
             return (forecasts * weights).sum(axis=1)
         return forecasts @ self.weights_.to_numpy()
+
+
+@dataclass
+class FrozenCombination:
+    """A fitted combination with only what predict needs, so it can be saved and loaded without the factories."""
+    fitted: dict
+    weights: pd.Series | pd.DataFrame
+    fallback_mask_: np.ndarray | None = field(default=None, init=False)
+
+    def predict(self, X: pd.DataFrame) -> np.ndarray:
+        columns, fallback = [], np.zeros(len(X), dtype=bool)
+        for name, model in self.fitted.items():
+            columns.append(np.asarray(model.predict(X), dtype=float))
+            mask = getattr(model, "fallback_mask_", None)
+            if mask is not None:
+                fallback |= np.asarray(mask, dtype=bool)
+        self.fallback_mask_ = fallback
+        forecasts = np.column_stack(columns)
+        if isinstance(self.weights, pd.DataFrame):
+            special = special_days(X)
+            weights = np.where(special[:, None], self.weights["special"].to_numpy(), self.weights["ordinary"].to_numpy())
+            return (forecasts * weights).sum(axis=1)
+        return forecasts @ self.weights.reindex(list(self.fitted)).to_numpy()
+
+
+def freeze(combination: ModelCombination) -> FrozenCombination:
+    """The fitted combination without its member factories."""
+    if not combination.fitted_:
+        raise RuntimeError("fit must be called before freeze")
+    return FrozenCombination(dict(combination.fitted_), combination.weights_.copy())
