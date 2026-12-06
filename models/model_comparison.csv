@@ -1,0 +1,20 @@
+model,rank,MAE,RMSE,MAPE,R2,skill
+greedy selection of complex models,4,1.364,1.778,3.62,0.813,0.437
+stacking of complex models,4,1.371,1.775,3.62,0.814,0.435
+average of complex models,4,1.377,1.806,3.65,0.808,0.432
+weighted average of complex models,4,1.377,1.806,3.65,0.808,0.432
+special day stacking of complex models,4,1.38,1.793,3.65,0.81,0.431
+svr,3,1.405,1.817,3.73,0.804,0.421
+xgboost,3,1.407,1.84,3.72,0.8,0.42
+lightgbm,3,1.413,1.864,3.74,0.795,0.417
+catboost,3,1.419,1.851,3.75,0.798,0.415
+ridge,1,1.427,1.87,3.8,0.793,0.412
+extra trees,3,1.434,1.898,3.81,0.788,0.409
+gaussian process,3,1.435,1.84,3.79,0.799,0.408
+random forest,3,1.479,1.954,3.93,0.776,0.39
+bagged trees,3,1.486,1.965,3.95,0.773,0.387
+adaboost,3,1.569,2.077,4.17,0.747,0.353
+decision tree,2,1.716,2.311,4.57,0.687,0.292
+weekday median,0,2.399,3.371,6.5,0.33,0.011
+weekday mean,0,2.425,3.348,6.53,0.339,0.0
+weekly naive,0,2.619,3.816,7.04,0.139,-0.08

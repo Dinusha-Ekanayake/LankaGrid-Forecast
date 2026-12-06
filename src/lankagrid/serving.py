@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from lankagrid.data.calendar_lk import build_calendar
+from lankagrid.models import explain as X
 from lankagrid.models import features as F
 from lankagrid.models.config import TrainingConfig
 
@@ -74,17 +75,94 @@ def forecastable(df: pd.DataFrame, cfg: TrainingConfig) -> tuple[pd.Timestamp, p
     return df.index.min() + pd.Timedelta(days=365), last_reported(df) + pd.Timedelta(days=cfg.features.min_lag)
 
 
+HOLIDAYS = {  # label shown in the app: (holiday_name, is_poya, is_special_holiday), None means an ordinary day
+    "Ordinary day": None,
+    "Sinhala and Tamil New Year": ("Sinhala and Tamil New Year Day", False, False),
+    "Vesak Poya": ("Vesak Full Moon Poya Day", True, False),
+    "Other Poya day": ("Poya Full Moon Poya Day", True, False),
+    "Christmas": ("Christmas Day", False, False),
+    "Independence Day": ("Independence Day", False, False),
+    "Other public holiday": ("Public holiday", False, False),
+    "Special holiday": ("Special Public Holiday", False, True),
+}
+LEVEL_WINDOW_DAYS = 28
+
+
+@dataclass(frozen=True)
+class Scenario:
+    """What the user changed. holiday is a key of HOLIDAYS, level_pct scales the last 28 reported days."""
+    holiday: str | None = None
+    election: bool = False
+    level_pct: float = 0.0
+
+
+def _set_holiday(full: pd.DataFrame, day: pd.Timestamp, label: str) -> pd.DataFrame:
+    full = full.copy()
+    spec = HOLIDAYS[label]
+    name, poya, special = spec if spec else ("", False, False)
+    full.loc[day, ["holiday_name", "is_public_holiday", "is_poya", "is_special_holiday"]] = [
+        name, spec is not None, poya, special]
+    for offset, column in ((-1, "is_day_before_holiday"), (1, "is_day_after_holiday")):
+        neighbour = day + pd.Timedelta(days=offset)
+        if neighbour in full.index:
+            full.loc[neighbour, column] = spec is not None and not full.loc[neighbour, "is_public_holiday"]
+    if spec is not None:
+        full.loc[day, ["is_day_before_holiday", "is_day_after_holiday"]] = False
+    return full
+
+
+def _scale_level(full: pd.DataFrame, last_day: pd.Timestamp, pct: float) -> pd.DataFrame:
+    full = full.copy()
+    window = full.loc[last_day - pd.Timedelta(days=LEVEL_WINDOW_DAYS - 1): last_day]
+    full.loc[window.index, "core_raw_mwh"] = window["core_raw_mwh"] * (1 + pct / 100)
+    return full
+
+
+def features_for(df: pd.DataFrame, day: pd.Timestamp, cfg: TrainingConfig, scenario: Scenario = Scenario(),
+                 elections: pd.DatetimeIndex | None = None) -> pd.DataFrame:
+    """Model inputs for every date up to day, with the scenario applied."""
+    elections = F.load_elections(ELECTIONS) if elections is None else elections
+    full = extend(df, max(0, (day - df.index.max()).days))
+    if scenario.holiday is not None:
+        full = _set_holiday(full, day, scenario.holiday)
+    if scenario.level_pct:
+        full = _scale_level(full, min(last_reported(df), day - pd.Timedelta(days=cfg.features.min_lag)), scenario.level_pct)
+    if scenario.election:
+        elections = elections.append(pd.DatetimeIndex([day]))
+    return F.build_features(full, elections, cfg.features).features.loc[:day]
+
+
 def forecast(bundle: Bundle, df: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp,
-             cfg: TrainingConfig | None = None, elections: pd.DatetimeIndex | None = None) -> pd.DataFrame:
-    """Forecast and actual GWh for every day from start to end, both included."""
+             cfg: TrainingConfig | None = None, scenario: Scenario = Scenario()) -> pd.DataFrame:
+    """Forecast and actual GWh for every day from start to end, both included. The scenario applies to end."""
     cfg = cfg or TrainingConfig.from_json(CONFIG)
     first, last = forecastable(df, cfg)
     start, end = pd.Timestamp(start), pd.Timestamp(end)
     if start > end or start < first or end > last:
         raise ValueError(f"forecasts are available from {first:%Y-%m-%d} to {last:%Y-%m-%d}")
-    elections = F.load_elections(ELECTIONS) if elections is None else elections
-    full = extend(df, max(0, (end - df.index.max()).days))
-    fs = F.build_features(full, elections, cfg.features)
-    X = fs.features.loc[start:end]
-    predicted = np.asarray(bundle.model.predict(X), dtype=float)
-    return pd.DataFrame({"forecast_gwh": predicted, "actual_gwh": fs.target.reindex(X.index)}, index=X.index)
+    features = features_for(df, end, cfg, scenario)
+    window = features.loc[start:end]
+    actual = (df["generation_mwh"] / 1000).reindex(window.index)
+    return pd.DataFrame({"forecast_gwh": np.asarray(bundle.model.predict(window), dtype=float),
+                         "actual_gwh": actual}, index=window.index)
+
+
+def drivers(bundle: Bundle, df: pd.DataFrame, day: pd.Timestamp, cfg: TrainingConfig | None = None,
+            scenario: Scenario = Scenario(), reference_days: int = 120) -> pd.Series:
+    """Contribution of each feature group to the forecast of one day (GWh), against ordinary recent days."""
+    cfg = cfg or TrainingConfig.from_json(CONFIG)
+    features = features_for(df, pd.Timestamp(day), cfg, scenario)
+    recent = features.iloc[-730:-1]
+    ordinary = recent[recent["holiday_type"].astype(str).eq("none") & recent["days_from_new_year"].isna()]
+    reference = ordinary.sample(min(reference_days, len(ordinary)), random_state=0)
+    return X.drivers(bundle.model, features.iloc[[-1]], reference, X.groups_for(bundle.features))
+
+
+def global_importance(bundle: Bundle, df: pd.DataFrame, cfg: TrainingConfig | None = None,
+                      days: int = 365, repeats: int = 5) -> pd.DataFrame:
+    """Grouped permutation importance on the last `days` reported days."""
+    cfg = cfg or TrainingConfig.from_json(CONFIG)
+    features = features_for(df, last_reported(df), cfg)
+    actual = (df["generation_mwh"] / 1000).reindex(features.index).dropna().iloc[-days:]
+    return X.permutation_importance(bundle.model, features.loc[actual.index], actual,
+                                    X.groups_for(bundle.features), repeats=repeats)

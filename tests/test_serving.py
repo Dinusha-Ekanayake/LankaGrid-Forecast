@@ -58,3 +58,13 @@ def test_bundle_round_trip_and_clear_error_when_missing(tmp_path):
         S.load_bundle(path)
     S.save_bundle(S.Bundle("last week", LastWeek(), ["lag_7"], {"mae": 1.0}), path)
     assert S.load_bundle(path).metadata == {"mae": 1.0}
+
+
+def test_a_scenario_changes_the_inputs_it_names_and_the_forecast_follows(data, cfg):
+    _, last = S.forecastable(data, cfg)
+    base = S.features_for(data, last, cfg).iloc[-1]
+    holiday = S.features_for(data, last, cfg, S.Scenario(holiday="Vesak Poya")).iloc[-1]
+    assert str(base["holiday_type"]) != "vesak" and str(holiday["holiday_type"]) == "vesak"
+    higher = S.features_for(data, last, cfg, S.Scenario(level_pct=10)).iloc[-1]
+    assert higher["lag_2"] == pytest.approx(base["lag_2"] * 1.1) and higher["lag_2_rel"] == pytest.approx(base["lag_2_rel"])
+    assert S.features_for(data, last, cfg, S.Scenario(election=True)).iloc[-1]["is_election_day"] == 1
