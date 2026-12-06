@@ -233,20 +233,8 @@ def test_linear_preprocessor_one_hot_encodes_calendar_and_new_year_window():
     assert "day_of_week_0" in out and "days_from_new_year_outside" in out and "days_from_new_year_0" in out
 
 
-def test_selection_restricted_to_complex_models_ignores_better_simple_models():
-    per_fold = pd.DataFrame({1: [2.0, 1.0, 1.3, 1.2], 2: [2.0, 1.0, 1.4, 1.25]},
+
+def test_selection_lets_a_complex_model_win_when_it_is_clearly_better():
+    per_fold = pd.DataFrame({1: [2.0, 1.20, 1.19, 1.00], 2: [2.0, 1.25, 1.27, 1.05], 3: [2.0, 1.10, 1.08, 0.95]},
                             index=["base", "ridge", "boosting", "stacking"])
-    ranks = {"base": 0, "ridge": 1, "boosting": 3, "stacking": 4}
-    assert E.select_model(per_fold, "base", ranks) == "ridge"
-    assert E.select_model(per_fold, "base", ranks, min_rank=3) == "stacking"
-    with pytest.raises(ValueError):
-        E.select_model(per_fold, "base", ranks, min_rank=0)
-
-
-def test_selection_restricted_to_complex_models_prefers_simpler_class_within_band_and_fails_cleanly():
-    per_fold = pd.DataFrame({1: [2.0, 1.20, 1.19], 2: [2.0, 1.25, 1.27], 3: [2.0, 1.1, 1.08]},
-                            index=["base", "boosting", "stacking"])
-    ranks = {"base": 0, "boosting": 3, "stacking": 4}
-    assert E.select_model(per_fold, "base", ranks, min_rank=3) == "boosting"
-    with pytest.raises(ValueError):
-        E.select_model(per_fold.replace(1.1, 2.5).replace(1.08, 2.5), "base", ranks, min_rank=3)
+    assert E.select_model(per_fold, "base", {"base": 0, "ridge": 1, "boosting": 3, "stacking": 4}) == "stacking"
