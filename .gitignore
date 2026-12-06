@@ -27,3 +27,6 @@ presentation/node_modules/
 
 # the deployed model lives in models/, not in the results folder
 reports/test/model.joblib
+
+# Temporary Microsoft Office lock files
+~$*

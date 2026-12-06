@@ -1,8 +1,8 @@
 # LankaGrid Forecast
 
-**Day ahead forecasting of Sri Lanka's national electricity generation with an ensemble of tuned machine learning models, deployed as a public web application.**
+**Forecasting daily electricity generation from Sri Lanka's metered core plants with a tuned ensemble and a Streamlit application.**
 
-CM3720 Machine Learning, continuous assessment. Individual project by Dinusha Ekanayake.
+CM3720 Machine Learning, continuous assessment. Individual project by Ekanayake D.B. (235514B).
 
 | Deliverable | Link |
 |---|---|
@@ -10,16 +10,18 @@ CM3720 Machine Learning, continuous assessment. Individual project by Dinusha Ek
 | **Source code (public GitHub repository)** | https://github.com/Dinusha-Ekanayake/LankaGrid-Forecast |
 | **Published dataset (Hugging Face)** | https://huggingface.co/datasets/Dinusha-Ekanayake/lankagrid-daily-generation |
 | Dataset card | [docs/DATA_CARD.md](docs/DATA_CARD.md) |
-| Presentation slides | [presentation/](presentation/) |
+| Project report | [PDF](submission/LankaGrid_Report.pdf) |
+| Presentation | [Slides PDF](submission/LankaGrid_Slides.pdf) |
+| Source archive | [Submission ZIP](submission/LankaGrid_Source.zip) |
 
 ## Results at a glance
 
 | | |
 |---|---|
-| **Task** | Forecast the national generation of day D (GWh) using only data up to day D minus 2 |
+| **Task** | Forecast daily generation from Sri Lanka's metered core plants (GWh) using generation observations through D minus 2 |
 | **Final model** | Greedy ensemble selection (Caruana et al., 2004) over nine tuned complex models, chosen by a fixed rule on validation data |
 | **Validation (5 expanding years, 2021 to 2025)** | MAE **1.364 GWh**, 44% lower than the weekday mean baseline (2.425 GWh) |
-| **Locked test year (2025-12-11 to 2026-12-03, 356 trusted days, scored once)** | MAE **1.38 GWh**, RMSE 1.71 GWh, MAPE 3.3%, R squared 0.80 |
+| **Test results (356 scored days, 2025-12-11 to 2026-12-03)** | MAE **1.38 GWh**, RMSE 1.71 GWh, MAPE 3.3%, R squared 0.80 |
 | **Prediction interval** | 80% interval, 79% of test days inside it |
 | **Explainability** | Grouped permutation importance (global) and per day effects of each input group in GWh (local), in the app |
 
@@ -41,14 +43,14 @@ CM3720 Machine Learning, continuous assessment. Individual project by Dinusha Ek
 ## 1. Problem and relevance to Sri Lanka
 Sri Lanka's grid balances rain fed hydropower, coal and imported oil, and the plants are scheduled a day ahead. Forecasting the next day's total generation helps planners decide how much coal and oil to run and when to release water. The cost of a poor forecast is high: the 2022 fuel crisis forced scheduled power cuts, and oil, the costly balancing source, still supplied about 14% of generation in 2025.
 
-The task is a **day ahead regression**: predict the national daily generation in GWh. Reports on PUCSL's portal appear with a delay, so a forecast for day D may use data up to **D minus 2** only. This cutoff is enforced in the features and in the evaluation, so no future information leaks into the results.
+The task is a **day ahead regression**: predict the national daily generation in GWh. Reports on PUCSL's portal appear with a delay, so a forecast for day D may use data up to **D minus 2** only. The feature builder enforces this history cutoff. Calendar features are available in advance. The evaluation disclosures below describe how the development and test periods were used.
 
 ## 2. Dataset
 | | |
 |---|---|
 | **Source** | Public Utilities Commission of Sri Lanka (PUCSL), Electricity Dispatch Data portal, https://gendata.pucsl.gov.lk |
-| **Coverage** | 2014-04-21 to 2026-12-03, one row per calendar day |
-| **Size** | 4,610 days and 52 columns, of which 4,012 days carry a trusted target |
+| **Frozen snapshot coverage** | 2014-04-21 to 2026-12-03, one row per calendar day |
+| **Frozen snapshot size** | 4,610 days and 52 columns, of which 4,012 days carry a trusted target |
 | **Target** | `generation_mwh`: daily energy of the metered core sources (coal, major hydro, oil, wind, utility solar) |
 | **Cross check** | Daily totals compared with an independent record (Coombes, Hunt and Bloomfield, 2026, Zenodo, CC BY 4.0) |
 | **Published at** | https://huggingface.co/datasets/Dinusha-Ekanayake/lankagrid-daily-generation (CC BY 4.0) |
@@ -69,7 +71,7 @@ PUCSL API -> raw archive -> verification -> cleaning and flags -> daily table
 
 **Features (notebook 04).** From 6 lags, rolling and same weekday statistics, calendar, holiday type, New Year window and election features, a selection pipeline (near constant, redundancy, variance inflation, stability under drift and wrapper checks) keeps **24 features**. Every feature is computed from data available two days before the forecast day (lookahead tests are in the test suite). The target is modelled as a **ratio to the recent level** and converted back to GWh for scoring.
 
-**Validation design.** Five expanding folds with validation years 2021 to 2025, never shuffled. The last year (**2025-12-04 to 2026-12-03**) is locked and used once. Development data are the trusted days from 2017-01-01 to 2025-11-26.
+**Validation design.** Five expanding folds cover validation years 2021 to 2025. The development window starts on 1 January 2017. The reserved test window is 4 December 2025 to 3 December 2026. The first scored test date is 11 December 2025.
 
 **Models (notebook 05).** Following the assignment, simple models are baselines only:
 
@@ -83,7 +85,24 @@ PUCSL API -> raw archive -> verification -> cleaning and flags -> daily table
 
 **Model selection.** `evaluate.select_model(..., min_rank=3)`: the lowest mean validation MAE among complex models, and a simpler model wins when the difference is within one standard error. Ridge, the decision tree and the rule based forecasts can never be selected. The rule picked **greedy ensemble selection**. Its final weights are extra trees 0.44, SVR 0.42, Gaussian process 0.08 and LightGBM 0.06 (the five other members receive zero weight and are not stored in the deployed model, which leaves every forecast unchanged).
 
-**Evaluation integrity.** The test year was read only after the model was fixed. Two disclosures: (1) a short dry run of notebook 07 on a two model stand-in read the test year before the final run, and nothing was selected or tuned from it. (2) Tuning and model selection share the five validation years, so validation scores are slightly optimistic, which is why the locked test year is the headline result. The 40 trial budget is modest for boosted models.
+**Validation experiments.** Notebook 06 tested 27 variants using the same folds: 16 rare-day weighting variants, three seed averages and eight averages of the best five tuning trials. Eleven variants improved on their own tuned model. The largest improvement was 0.014 GWh for extra trees with square root weights. The greedy ensemble remained the selected model when the experimental variants were included.
+
+**Final refit and evaluation.** Notebook 07 reapplies the selection rule to saved benchmark forecasts, learns combination weights from time-ordered out-of-sample development forecasts, refits the members on eligible development data and saves the fitted ensemble. Feature decisions, tuning and selection share development folds. An early dry run accessed test data with a two-model stand-in. The project records that it did not inform tuning or selection.
+
+### Training decisions and saved evidence
+
+1. **Define the target and history.** Notebook 04 compares raw generation, log generation and generation relative to its recent level. The ratio reduced the reference tree's validation MAE from 2.031 to 1.775 GWh. Learned models predict the ratio and convert forecasts back to GWh before scoring.
+2. **Select the inputs.** Notebook 04 screens 43 candidate features for missingness, drift, redundancy and predictive value. It uses Lasso and permutation importance within development training periods, checks stability across folds, and confirms groups by backward elimination. The resulting 24 predictors are saved with the frozen dataset hash.
+3. **Tune and compare.** Notebook 05 evaluates the candidates on common chronological folds. Ensemble weights come from forecasts made on time-ordered held-out portions of the training data. Greedy selection adds the model that most improves the current combination and converts selection frequencies to weights.
+4. **Check alternatives and refit.** Notebook 06 uses the same validation folds for weighting and averaging experiments. Notebook 07 carries the selected ensemble forward, refits on eligible development data, and scores the reserved test dates against ridge and the weekday mean.
+5. **Estimate uncertainty.** Notebook 07 uses the 10th and 90th percentiles of validation residuals to build the empirical interval. It measures coverage separately on the test dates and records grouped permutation importance and a date-specific explanation.
+
+| Evidence | Where to find it |
+|---|---|
+| Data checks and preprocessing settings | [Verification report](reports/data_verification.md), [preprocessing configuration](configs/preprocessing.json) |
+| Split, observation cutoff and inputs | [Training configuration](configs/training.json), [selected features and dataset hash](models/selected_features.json) |
+| Models, settings and validation results | [Benchmark](reports/benchmark/benchmark.json), [experimental variants](reports/experiments/experiments.json) |
+| Held-out results and predictions | [Test metrics and interval coverage](reports/test/test_results.json), [daily forecasts](reports/test/test_forecasts.csv), [explanations](reports/test/explain.json) |
 
 ## 4. Results
 
@@ -110,7 +129,7 @@ PUCSL API -> raw archive -> verification -> cleaning and flags -> daily table
 | Weekday mean | Baseline (rule) | 2.425 | 3.348 | 6.53 | 0.339 |
 | Weekly naive | Baseline (rule) | 2.619 | 3.816 | 7.04 | 0.139 |
 
-### Locked test year (scored once)
+### Reserved test window
 | Model | MAE (GWh) | RMSE (GWh) | MAPE (%) | R squared |
 |---|---|---|---|---|
 | **Greedy ensemble selection (final model)** | 1.380 | 1.712 | 3.32 | 0.799 |
@@ -143,12 +162,12 @@ Live at **https://lankagrid-forecast-ngdyzuayjfi2yazwg9ywcb.streamlit.app/** (St
 
 **Inputs.** Forecast day, type of day (ordinary or one of seven holiday types), election day, and a slider that scales the last 28 reported days by up to 20% for what if tests. The app builds the features with the same code as training ([src/lankagrid/serving.py](src/lankagrid/serving.py)).
 
-**Forecast range.** The data end on 2026-12-03 and a forecast needs data from two days earlier, so the latest selectable day is 2026-12-05. This follows the validated setting of the model: longer horizons would need the model's own forecasts as inputs and are not validated (see future work).
+**Forecast range.** The latest selectable forecast day is two calendar days after the latest trusted observation in the loaded snapshot. The app shows this observation date. If PUCSL reports arrive late or fail the quality rules, the range can stay unchanged. The same weekday last year comparison uses a 52-week lag and is unavailable when that historical target is missing or excluded.
 
 ## 7. Deployment
 * Platform: Streamlit Community Cloud, deployed from this repository (`main`, entry file `app/streamlit_app.py`, Python 3.12).
-* The model (`models/model.joblib`, 74 MB), the processed data and the configuration are in the repository, so the app has no external dependency at run time.
-* Pushing to `main` redeploys the app.
+* The app reads the model bundle and serving data from its checkout. It validates the live release files and keys cached forecasts by release. Before the first live release, it uses the frozen assessment CSV.
+* Streamlit tracks the `main` branch. The refresh workflow publishes data there. The public app still needs a browser check after a serving code change or worker reboot.
 
 ## 8. Repository structure
 | Path | Content |
@@ -160,57 +179,59 @@ Live at **https://lankagrid-forecast-ngdyzuayjfi2yazwg9ywcb.streamlit.app/** (St
 | `notebooks/` | Seven notebooks, see below |
 | `scripts/` | Command line tools: data download, verification, dataset build, benchmark, deck data |
 | `configs/` | Preprocessing and training configuration |
-| `data/` | `raw` (archive), `interim`, `processed` (published dataset), `external` (elections, events) |
+| `data/` | `raw` (archive), `interim`, `processed` (frozen assessment snapshot), `external` (elections and events), `live` (accepted serving release and raw overlay) |
 | `models/` | `model.joblib` (final model), `selected_features.json`, `model_comparison.csv` |
 | `reports/` | Verification report, benchmark and test results, figures |
 | `docs/` | Project plan, data card, data provenance, acquisition log |
 | `presentation/` | Five minute slides and the script that builds them from the results |
-| `tests/` | 165 unit tests |
+| `tests/` | Tests for data, models, serving and the refresh pipeline |
+| `submission/` | Project report, presentation and source archive |
+| `.github/workflows/refresh-pucsl.yml` | Daily refresh, Git publication and dataset reconciliation |
 
 ## 9. Notebooks
 | # | Notebook | Purpose |
 |---|---|---|
-| 01 | `01_raw_data_eda` | Exploration and verification of the raw PUCSL data |
-| 02 | `02_data_preprocessing` | Cleaning, flags, gap filling and the processed dataset |
-| 03 | `03_processed_data_eda` | Patterns in the processed data: weekly, seasonal and holiday effects, events |
-| 04 | `04_feature_engineering_and_evaluation` | Features, selection and the validation design |
-| 05 | `05_model_training_and_selection` | Training and tuning of every model, ensembles, tests, diagnostics and selection (run on Google Colab) |
-| 06 | `06_model_experiments` | Experiments on variants of the tuned models (rare day weighting, seed bagging, best trials). Separate from the candidates |
-| 07 | `07_final_model_and_test` | Final refit, the locked test year, interval, explanations and the saved model |
+| 01 | [01_raw_data_eda](notebooks/01_raw_data_eda.ipynb) | Exploration and verification of the raw PUCSL data |
+| 02 | [02_data_preprocessing](notebooks/02_data_preprocessing.ipynb) | Cleaning, flags, gap filling and the processed dataset |
+| 03 | [03_processed_data_eda](notebooks/03_processed_data_eda.ipynb) | Patterns in the processed data: weekly, seasonal and holiday effects, events |
+| 04 | [04_feature_engineering_and_evaluation](notebooks/04_feature_engineering_and_evaluation.ipynb) | Features, selection and the validation design |
+| 05 | [05_model_training_and_selection](notebooks/05_model_training_and_selection.ipynb) | Training and tuning of every model, ensembles, tests, diagnostics and selection (run on Google Colab) |
+| 06 | [06_model_experiments](notebooks/06_model_experiments.ipynb) | Experiments on variants of the tuned models (rare day weighting, seed bagging, best trials). Separate from the candidates |
+| 07 | [07_final_model_and_test](notebooks/07_final_model_and_test.ipynb) | Final refit, the locked test year, interval, explanations and the saved model |
 
 ## 10. Reproducing the work
-Python 3.12 is used. Versions are pinned in `requirements.txt`.
+Use Python 3.12 and the pinned dependencies in [requirements.txt](requirements.txt). On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1` or run commands through `.venv\Scripts\python.exe`.
 
 ```bash
 git clone https://github.com/Dinusha-Ekanayake/LankaGrid-Forecast.git
 cd LankaGrid-Forecast
 python -m venv .venv
-source .venv/bin/activate            # Windows: .venv\Scripts\activate
+source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
 **Run the app locally**
 ```bash
-streamlit run app/streamlit_app.py
+python -m streamlit run app/streamlit_app.py
 ```
 
 **Run the tests**
 ```bash
-pytest -q
+python -m pytest -q
 ```
 
 **Rebuild the data** (optional, the processed dataset is already in the repository)
 ```bash
 python scripts/fetch_pucsl_data.py     # download from the PUCSL portal
 python scripts/verify_pucsl_data.py    # integrity and cross source checks
-python scripts/build_dataset.py        # data/processed/
+python scripts/build_dataset.py --out-dir ./rebuild-output
 ```
 
 **Retrain** (several hours on a CPU: use Google Colab and the first cell of notebook 05, or the command line)
 ```bash
 python scripts/run_benchmark.py --trials 40 --workers 6 --threads 1
 ```
-Then run notebook 07 to refit the selected model, score the test year and save `models/model.joblib`.
+Then follow notebook 07 to refit and evaluate the selected model. Its generated bundle is written under `reports/test/`. The app uses the reviewed bundle at `models/model.joblib`.
 
 **Rebuild the slides**
 ```bash
@@ -219,21 +240,43 @@ python scripts/presentation_data.py && cd presentation && npm install && node ma
 
 ### Scheduled data refresh
 
-The PUCSL refresh workflow is prepared in `.github/workflows/refresh-pucsl.yml`. Its schedule remains disabled until the repository variable `PUCSL_SCHEDULE_ENABLED` is set to `true`. A manual run defaults to dry-run, which builds and validates a candidate without publishing. The publish mode commits the validated live snapshot and mirrors it to Hugging Face. Mirror-only retries the latest accepted release. Publishing requires repository write permissions and a dataset-scoped `HF_TOKEN` Actions secret. The frozen training data and trained model remain available for reproducibility.
+The [refresh workflow](.github/workflows/refresh-pucsl.yml) is enabled with the repository variable `PUCSL_SCHEDULE_ENABLED=true`. It checks PUCSL daily at **08:47 Sri Lanka time** (03:17 UTC). Upstream reporting and GitHub scheduling can affect when new observations appear.
+
+| Manual mode | Behaviour |
+|---|---|
+| `dry-run` (default) | Fetch, rebuild and validate a candidate, then write a summary and upload diagnostics. |
+| `publish` | Publish the validated live paths to the default branch if needed and reconcile the accepted release on Hugging Face. |
+| `mirror-only` | Retry the Hugging Face mirror from the latest accepted release on GitHub. |
+
+Use the optional `start` input for earlier backfills and `end` to set the last requested day. Dates use `YYYY-MM-DD`. The default end is yesterday in Colombo, and the normal refresh revisits a rolling 35-day correction window and catches up from the latest trusted date when needed. The candidate checks historical date retention, target freshness and a finite forecast before publication. The report records trusted coverage, source lag, added and revised dates, exclusions and CSV hashes. Raw-only revisions are recorded in the accepted overlay with their provenance.
+
+The publishing job uses repository write permissions. The mirror uses a dataset-scoped `HF_TOKEN` Actions secret. If publication to GitHub succeeds but the mirror fails, run `mirror-only` to reconcile it. Daily refresh updates serving observations. Model training and assessment metrics stay tied to the frozen snapshot.
+
+[Refresh design and operator notes](docs/DAILY_DATA_REFRESH_PLAN.md) | [Successful manual publication](https://github.com/Dinusha-Ekanayake/LankaGrid-Forecast/actions/runs/47672982605)
+
+For a local staged candidate, pass a new or empty directory:
+
+```bash
+python scripts/refresh_pucsl.py --stage-dir ./refresh-stage
+```
+
+**How to read a run.** Check the candidate summary and `result.json` for the trusted-through date, source lag and validation outcome. A green run with unchanged CSV hashes can mean the source has no new trusted dates. The repository has two distinct snapshots: `data/processed/` supplies the assessment benchmark, while `data/live/` holds the accepted serving CSVs, release manifest and raw overlay.
+
+**How to recover.** When candidate validation fails, inspect the diagnostics artifact and staged fetch manifest before retrying. If the default branch advanced during publication, rerun from its current head so the candidate is rebuilt against the latest accepted data. If only Hugging Face failed, use `mirror-only`. To undo an incorrect published release, restore the affected live paths together, reconcile the mirror and confirm the app shows the restored observation date.
 
 ## 11. Testing and quality
-* 165 unit tests cover the data checks, the features (including lookahead tests), the split, the ensembles, the diagnostics against statsmodels, the explanations, the scenario inputs and the serving code.
+* The test suite covers the data checks, the features (including lookahead tests), the split, the ensembles, the diagnostics against statsmodels, the explanations, the scenario inputs and the serving code.
 * Seeds are fixed (`configs/training.json`), the dataset hash is stored with the selected features and checked before training, and the hardware and versions of every training run are recorded in `reports/benchmark/benchmark.json`.
 * The repository has a regular commit history with conventional commit messages.
 
 ## 12. Limitations and future work
-* **Horizon.** Only two days ahead is validated. A multi day mode would feed forecasts back as inputs and its accuracy would have to be measured first.
+* **Horizon.** The project validates the day-ahead forecast with a two-day observation cutoff. A multi day mode would feed forecasts back as inputs and its accuracy would have to be measured first.
 * **No weather.** Temperature and rainfall (hydro inflow) are not inputs. They are the first candidates for an improvement.
-* **Scope.** National total of generation, not demand, regional load or hourly profiles. Load shedding hides unmet demand.
+* **Scope.** The target covers aggregate metered generation from the core plants. It cannot capture unmet demand, regional load or hourly profiles.
 * **Unforeseeable events.** Outages, sudden restrictions and policy changes are not in the calendar or in the recent history.
 * **Interval.** It assumes the error distribution of future days resembles the validation years.
 * **Tuning.** A larger budget, several seeds and nested validation would tighten the estimates.
-* **Operations.** Monitoring of live errors and scheduled retraining when new PUCSL reports arrive.
+* **Operations.** Monitor errors and interval coverage as trusted observations arrive. Evaluate and approve retrained models before promotion.
 
 ## 13. Licence, citations and acknowledgements
 * **Code:** MIT licence ([LICENSE](LICENSE)). **Dataset:** CC BY 4.0, derived from PUCSL data, with credit to PUCSL.
