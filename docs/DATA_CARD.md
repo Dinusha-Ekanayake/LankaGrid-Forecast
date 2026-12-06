@@ -1,12 +1,12 @@
 ---
-license: other
+license: cc-by-4.0
 language: [en]
 pretty_name: LankaGrid daily national electricity generation (Sri Lanka)
 size_categories: [1K<n<10K]
 task_categories: [time-series-forecasting, tabular-regression]
 ---
 
-# LankaGrid: daily national electricity generation of Sri Lanka
+# LankaGrid: Sri Lanka Daily National Electricity Generation (PUCSL, 2014 to 2026)
 
 ## Summary
 One row per calendar day from 2014-04-21 to 2026-12-03 (4,610 rows, 4,012 with a trusted target), built from the
@@ -37,6 +37,8 @@ Zenodo, CC BY 4.0, https://doi.org/10.5281/zenodo.24283722). Public holidays com
 4. Weather is not included.
 
 ## Licence and citation
-The PUCSL data is published openly by a Government of Sri Lanka regulator. Cite: Public Utilities Commission of
-Sri Lanka, Electricity Dispatch Data portal, https://gendata.pucsl.gov.lk, accessed 4 to 5 December 2026.
-Code and processing: https://github.com/Dinusha-Ekanayake/LankaGrid-Forecast
+This processed dataset (cleaning, flags, calendar columns and data dictionary) is released under CC BY 4.0. The
+underlying generation figures come from the Public Utilities Commission of Sri Lanka (PUCSL), which publishes them
+openly, so please credit PUCSL as the source. Cite: Public Utilities Commission of Sri Lanka, Electricity Dispatch
+Data portal, https://gendata.pucsl.gov.lk, accessed 4 to 5 December 2026. Processing code:
+https://github.com/Dinusha-Ekanayake/LankaGrid-Forecast
