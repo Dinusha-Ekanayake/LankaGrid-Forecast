@@ -1,0 +1,15 @@
+{
+ "model": "svr (balanced weights)",
+ "rank": 3,
+ "base_model": "svr",
+ "weighting": "balanced",
+ "base_params": {
+  "C": 57.19292537046365,
+  "epsilon": 0.005345302931640514,
+  "gamma": 0.0007388884752809869
+ },
+ "device": "cpu",
+ "seconds": 5.7,
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}

@@ -1,0 +1,19 @@
+{
+ "model": "lightgbm (square root weights)",
+ "rank": 3,
+ "base_model": "lightgbm",
+ "weighting": "square root",
+ "base_params": {
+  "n_estimators": 700,
+  "learning_rate": 0.015708061086077918,
+  "num_leaves": 14,
+  "min_child_samples": 9,
+  "subsample": 0.7809085225391144,
+  "colsample_bytree": 0.8256475092122648,
+  "reg_lambda": 2.4711440600508827
+ },
+ "device": "cpu",
+ "seconds": 5.3,
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}

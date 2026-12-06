@@ -310,6 +310,7 @@ def run_benchmark(trials: int = 40, workers: int = 6, threads: int = 1, models: 
     started = time.time()
     # Only models of the current candidate set are reused, so results of removed models are ignored.
     results = {k: v for k, v in completed(trials).items() if k in known} if resume else {}
+    previous = set(results)
     for name in results:
         log(f"{name:40s} loaded from a completed earlier run")
     if not all(name in results for name in RULE_BASED):
@@ -355,7 +356,13 @@ def run_benchmark(trials: int = 40, workers: int = 6, threads: int = 1, models: 
                          **{p: metadata.version(p) for p in ("optuna", "scikit-learn", "xgboost", "lightgbm",
                                                              "catboost")}},
             "models": results}
-    (OUT / "benchmark.json").write_text(json.dumps(info, indent=1, default=str) + "\n")
+    # Keep a record of every run, since a resumed run only trains the models that were missing.
+    path = OUT / "benchmark.json"
+    runs = json.loads(path.read_text()).get("runs", []) if path.exists() else []
+    trained = [n for n in results if n not in previous]
+    info["runs"] = runs + [{"cpu_threads": info["cpu_threads"], "gpu": info["gpu"], "platform": info["platform"],
+                            "workers": workers, "seconds": info["total_seconds"], "models_trained": trained}]
+    path.write_text(json.dumps(info, indent=1, default=str) + "\n")
     return info
 
 

@@ -1,0 +1,19 @@
+{
+ "model": "xgboost (square root weights)",
+ "rank": 3,
+ "base_model": "xgboost",
+ "weighting": "square root",
+ "base_params": {
+  "n_estimators": 2000,
+  "learning_rate": 0.005815140869777687,
+  "max_depth": 4,
+  "min_child_weight": 2.688978250530958,
+  "subsample": 0.6546332555730423,
+  "colsample_bytree": 0.9653548708986697,
+  "reg_lambda": 0.14764251408512458
+ },
+ "device": "cpu",
+ "seconds": 23.1,
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}

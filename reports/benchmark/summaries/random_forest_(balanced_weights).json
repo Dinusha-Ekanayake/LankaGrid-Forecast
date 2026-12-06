@@ -1,0 +1,16 @@
+{
+ "model": "random forest (balanced weights)",
+ "rank": 3,
+ "base_model": "random forest",
+ "weighting": "balanced",
+ "base_params": {
+  "n_estimators": 400,
+  "max_depth": 19,
+  "min_samples_leaf": 1,
+  "max_features": 0.8956832117607387
+ },
+ "device": "cpu",
+ "seconds": 69.2,
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}

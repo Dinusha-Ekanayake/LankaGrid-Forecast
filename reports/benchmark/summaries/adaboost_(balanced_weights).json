@@ -1,0 +1,16 @@
+{
+ "model": "adaboost (balanced weights)",
+ "rank": 3,
+ "base_model": "adaboost",
+ "weighting": "balanced",
+ "base_params": {
+  "n_estimators": 100,
+  "learning_rate": 0.0787732754705927,
+  "max_depth": 6,
+  "loss": "linear"
+ },
+ "device": "cpu",
+ "seconds": 10.9,
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}

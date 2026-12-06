@@ -1,0 +1,17 @@
+{
+ "model": "catboost (square root weights)",
+ "rank": 3,
+ "base_model": "catboost",
+ "weighting": "square root",
+ "base_params": {
+  "iterations": 1400,
+  "learning_rate": 0.019001220530315728,
+  "depth": 4,
+  "l2_leaf_reg": 1.0041212217022335,
+  "bagging_temperature": 0.04320084954098097
+ },
+ "device": "cpu",
+ "seconds": 17.9,
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}
