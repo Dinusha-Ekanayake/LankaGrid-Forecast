@@ -113,8 +113,11 @@ results in `reports/benchmark/`).
   different models helped.
 - Validation MAE: greedy selection of complex models 1.364 GWh (selected), stacking 1.371, equal weight average
   1.377, SVR with its best five trials 1.402, SVR 1.405, XGBoost 1.407, ridge baseline 1.427, weekday mean
-  baseline 2.425. Greedy selection is significantly better than every single model (closest p = 0.045) and the
-  ridge baseline (p = 0.003), and equal to stacking within noise (p = 0.317).
+  baseline 2.425. After the Holm correction for 45 comparisons, greedy selection is significantly better than every
+  baseline and most single models (XGBoost, LightGBM, CatBoost, ridge: adjusted p 0.025 to 0.035), but not than
+  SVR (adjusted p 0.223), and it equals stacking within noise (p = 0.317).
+- Diagnostics: R squared 0.813, skill score 0.436 against the weekday mean. Errors are autocorrelated over a few
+  days (Durbin Watson 0.809, Ljung Box p < 0.001). Mincer Zarnowitz calibration not rejected (p = 0.053).
 - Imbalance: special days are 11.7 percent of development days (notebook 03, section 14). Rare day weighting
   lowered special day errors for some models but raised ordinary day and overall errors for most, so the
   selected model is trained without weights.
