@@ -1,0 +1,22 @@
+{
+ "model": "lightgbm",
+ "rank": 3,
+ "trials": 40,
+ "pruned": 7,
+ "best_trial": 30,
+ "cv_mae": 1.4134811697680685,
+ "params": {
+  "n_estimators": 700,
+  "learning_rate": 0.015708061086077918,
+  "num_leaves": 14,
+  "min_child_samples": 9,
+  "subsample": 0.7809085225391144,
+  "colsample_bytree": 0.8256475092122648,
+  "reg_lambda": 2.4711440600508827
+ },
+ "seconds": 299.4,
+ "sampler": "TPESampler",
+ "device": "cpu",
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}

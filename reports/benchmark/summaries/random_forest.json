@@ -1,0 +1,19 @@
+{
+ "model": "random forest",
+ "rank": 3,
+ "trials": 40,
+ "pruned": 12,
+ "best_trial": 36,
+ "cv_mae": 1.4792966402971317,
+ "params": {
+  "n_estimators": 400,
+  "max_depth": 19,
+  "min_samples_leaf": 1,
+  "max_features": 0.8956832117607387
+ },
+ "seconds": 1292.8,
+ "sampler": "TPESampler",
+ "device": "cpu",
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}

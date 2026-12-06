@@ -1,0 +1,6 @@
+{
+ "model": "weekly naive",
+ "rank": 0,
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}

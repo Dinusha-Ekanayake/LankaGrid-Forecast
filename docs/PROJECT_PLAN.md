@@ -27,7 +27,7 @@ directly useful to grid operators and policy makers.
 |---|---|---|---|
 | 2.1 | Local Sri Lankan dataset | PUCSL official API (government regulator) | **Done** |
 | 2.2 | Publish dataset with a data card | Hugging Face Datasets (+ link in README/report) | To do |
-| 2.3 | Complex model, justified and tuned, compared with a baseline | One benchmark of all models (linear, single tree, bagging, boosting, kernel, Gaussian process, stacking); Optuna; best model by a fixed rule | In progress |
+| 2.3 | Complex model, justified and tuned, compared with a baseline | One benchmark of all models (linear, single tree, bagging, boosting, kernel, Gaussian process, stacking); Optuna; best model by a fixed rule | Benchmark done, seasonal ARIMA selected. Test year evaluation next |
 | 2.4 | App: user inputs → prediction | Streamlit | To do |
 | 2.5 | **Public deployment (pass/fail)** | Streamlit Community Cloud (backup: Hugging Face Spaces) | To do |
 | 2.6 | Public GitHub repo, requirements.txt, README, regular commits | github.com/Dinusha-Ekanayake/LankaGrid-Forecast | In progress |
@@ -100,7 +100,21 @@ Done. See `docs/DATA_PROVENANCE.md`, `docs/data_acquisition_log.md` and `reports
 - CV results: weekday mean MAE 2.425 GWh. Best simple model: ridge on the ratio target, MAE 1.461 GWh
   (MAPE 3.89%), better in every fold, p < 0.001.
 
-**Stage 3 (next): one benchmark of all models under one protocol.**
+**Stage 3 (done): one benchmark of all models under one protocol** (`notebooks/05_model_benchmark.ipynb`,
+results in `reports/benchmark/`).
+- Run on Google Colab, 24 CPU cores, 31.2 minutes. 13 learned models, 40 Optuna trials each (the Gaussian
+  process kernel enumerated), median pruning.
+- Validation MAE: stacking 1.368 GWh (lowest), equal weight average 1.370, seasonal ARIMA 1.390, SVR 1.405,
+  XGBoost 1.407, ridge 1.427, weekday mean 2.425. Every learned model beats the weekday mean in all five years.
+- Selection rule: the seasonal ARIMA is within one paired standard error of stacking (0.022 GWh, DM p = 0.44)
+  and is the simplest model in the band, so it is the final model. Known limitation: holidays (MAE 2.328 against
+  1.945 GWh for stacking).
+
+**Stage 4 (next): test year evaluation of the seasonal ARIMA.** Refit on all development data, evaluate once on
+the locked test year (2025-12-04 to 2026-12-03), prediction intervals from the state space model with their
+coverage checked, segment errors, and stacking reported alongside as a reference.
+
+The original stage 3 plan follows for reference.
 - **Split:** chronological. Five expanding folds (validation years 2021 to 2025); the **last 12 months are the
   final test set**, evaluated once with the selected model.
 - **Models:** rule based baselines (weekly naive, weekday mean as reference), seasonal ARIMA with holiday

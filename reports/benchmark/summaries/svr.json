@@ -1,0 +1,18 @@
+{
+ "model": "svr",
+ "rank": 3,
+ "trials": 40,
+ "pruned": 12,
+ "best_trial": 33,
+ "cv_mae": 1.4050049820782693,
+ "params": {
+  "C": 57.19292537046365,
+  "epsilon": 0.005345302931640514,
+  "gamma": 0.0007388884752809869
+ },
+ "seconds": 174.1,
+ "sampler": "TPESampler",
+ "device": "cpu",
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}

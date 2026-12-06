@@ -1,0 +1,69 @@
+{
+ "model": "average of complex models",
+ "rank": 4,
+ "members": [
+  "svr",
+  "lightgbm",
+  "adaboost",
+  "xgboost",
+  "gaussian process",
+  "extra trees",
+  "catboost",
+  "random forest"
+ ],
+ "weights_by_fold": {
+  "1": {
+   "svr": 0.125,
+   "lightgbm": 0.125,
+   "adaboost": 0.125,
+   "xgboost": 0.125,
+   "gaussian process": 0.125,
+   "extra trees": 0.125,
+   "catboost": 0.125,
+   "random forest": 0.125
+  },
+  "2": {
+   "svr": 0.125,
+   "lightgbm": 0.125,
+   "adaboost": 0.125,
+   "xgboost": 0.125,
+   "gaussian process": 0.125,
+   "extra trees": 0.125,
+   "catboost": 0.125,
+   "random forest": 0.125
+  },
+  "3": {
+   "svr": 0.125,
+   "lightgbm": 0.125,
+   "adaboost": 0.125,
+   "xgboost": 0.125,
+   "gaussian process": 0.125,
+   "extra trees": 0.125,
+   "catboost": 0.125,
+   "random forest": 0.125
+  },
+  "4": {
+   "svr": 0.125,
+   "lightgbm": 0.125,
+   "adaboost": 0.125,
+   "xgboost": 0.125,
+   "gaussian process": 0.125,
+   "extra trees": 0.125,
+   "catboost": 0.125,
+   "random forest": 0.125
+  },
+  "5": {
+   "svr": 0.125,
+   "lightgbm": 0.125,
+   "adaboost": 0.125,
+   "xgboost": 0.125,
+   "gaussian process": 0.125,
+   "extra trees": 0.125,
+   "catboost": 0.125,
+   "random forest": 0.125
+  }
+ },
+ "seconds": 162.8,
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}

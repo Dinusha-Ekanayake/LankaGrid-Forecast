@@ -1,0 +1,16 @@
+{
+ "model": "ridge",
+ "rank": 1,
+ "trials": 40,
+ "pruned": 8,
+ "best_trial": 11,
+ "cv_mae": 1.426551744766544,
+ "params": {
+  "alpha": 0.0010266895107989367
+ },
+ "seconds": 15.8,
+ "sampler": "TPESampler",
+ "device": "cpu",
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}

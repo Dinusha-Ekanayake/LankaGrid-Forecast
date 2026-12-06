@@ -1,0 +1,16 @@
+{
+ "model": "gaussian process",
+ "rank": 3,
+ "trials": 4,
+ "pruned": 0,
+ "best_trial": 0,
+ "cv_mae": 1.4347740489062761,
+ "params": {
+  "kernel": "matern_1.5"
+ },
+ "seconds": 723.6,
+ "sampler": "GridSampler",
+ "device": "cpu",
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}

@@ -1,0 +1,17 @@
+{
+ "model": "decision tree",
+ "rank": 2,
+ "trials": 40,
+ "pruned": 17,
+ "best_trial": 13,
+ "cv_mae": 1.7161831176792024,
+ "params": {
+  "max_depth": 8,
+  "min_samples_leaf": 8
+ },
+ "seconds": 16.2,
+ "sampler": "TPESampler",
+ "device": "cpu",
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}

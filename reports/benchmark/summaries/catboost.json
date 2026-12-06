@@ -1,0 +1,20 @@
+{
+ "model": "catboost",
+ "rank": 3,
+ "trials": 40,
+ "pruned": 7,
+ "best_trial": 38,
+ "cv_mae": 1.4185431136554982,
+ "params": {
+  "iterations": 1400,
+  "learning_rate": 0.019001220530315728,
+  "depth": 4,
+  "l2_leaf_reg": 1.0041212217022335,
+  "bagging_temperature": 0.04320084954098097
+ },
+ "seconds": 996.1,
+ "sampler": "TPESampler",
+ "device": "cpu",
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}

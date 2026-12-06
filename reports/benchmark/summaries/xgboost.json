@@ -1,0 +1,22 @@
+{
+ "model": "xgboost",
+ "rank": 3,
+ "trials": 40,
+ "pruned": 6,
+ "best_trial": 31,
+ "cv_mae": 1.4067133990351222,
+ "params": {
+  "n_estimators": 2000,
+  "learning_rate": 0.005815140869777687,
+  "max_depth": 4,
+  "min_child_weight": 2.688978250530958,
+  "subsample": 0.6546332555730423,
+  "colsample_bytree": 0.9653548708986697,
+  "reg_lambda": 0.14764251408512458
+ },
+ "seconds": 717.3,
+ "sampler": "TPESampler",
+ "device": "cpu",
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}

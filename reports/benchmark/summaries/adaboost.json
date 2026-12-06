@@ -1,0 +1,19 @@
+{
+ "model": "adaboost",
+ "rank": 3,
+ "trials": 40,
+ "pruned": 16,
+ "best_trial": 23,
+ "cv_mae": 1.5692029511001555,
+ "params": {
+  "n_estimators": 100,
+  "learning_rate": 0.0787732754705927,
+  "max_depth": 6,
+  "loss": "linear"
+ },
+ "seconds": 652.6,
+ "sampler": "TPESampler",
+ "device": "cpu",
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}
