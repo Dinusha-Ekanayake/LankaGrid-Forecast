@@ -1,0 +1,53 @@
+column,dtype,use,description
+date,datetime64[us],known in advance,Calendar day in Sri Lanka time (UTC+05:30)
+generation_mwh,float64,target,"Daily energy from the metered core sources (coal, major hydro, oil, wind, utility solar). Empty when status is not ok"
+generation_filled_mwh,float64,history,"generation_mwh with the first 14 days of each gap filled from the same weekday 1 and 2 weeks earlier. Uses past days only. For lag features, never a target"
+is_filled,bool,history,True where generation_filled_mwh was filled
+status,str,quality label,"ok or the first quality reason that applies, in the order of the flag columns"
+flag_supply_disruption,bool,quality label,"Blackout, rationing after a blackout, or cyclone day"
+flag_demand_disruption,bool,quality label,"One off demand event, such as a nationwide curfew"
+flag_no_data,bool,quality label,Core total is zero or blank
+flag_implausible_value,bool,quality label,A core plant value was removed as impossible
+flag_incomplete_report,bool,quality label,A coal or major hydro plant that reported within 7 days either side is blank
+flag_unexplained_anomaly,bool,quality label,"Outside the band around the centred rolling median and not a holiday, festival or event day"
+core_raw_mwh,float64,history,"Core total before bad days were masked (impossible plant values excluded). 0 when status is no_data, because no report exists that day"
+metered_total_mwh,float64,history,"Core plus mini hydro and biomass (both reported from 2021-05-06). 0 when status is no_data, because no report exists that day"
+all_sources_mwh,float64,history,"All PUCSL sources, including estimated solar, estimated mini hydro and the battery. 0 when status is no_data, because no report exists that day"
+battery_mwh,float64,history,"Net daily MWh of the grid battery energy storage system (BESS, 10 MWh capacity). Negative when the battery charged more than it discharged that day, as reported by PUCSL. Not part of the target. 0 when status is no_data, because no report exists that day"
+biomass_mwh,float64,history,"Daily MWh from source group 'biomass'. 0 when status is no_data, because no report exists that day"
+coal_mwh,float64,history,"Daily MWh from source group 'coal'. 0 when status is no_data, because no report exists that day"
+major_hydro_mwh,float64,history,"Daily MWh from source group 'major_hydro'. 0 when status is no_data, because no report exists that day"
+mini_hydro_mwh,float64,history,"Daily MWh from source group 'mini_hydro'. 0 when status is no_data, because no report exists that day"
+mini_hydro_est_mwh,float64,history,"Daily MWh from source group 'mini_hydro_est'. 0 when status is no_data, because no report exists that day"
+oil_mwh,float64,history,"Daily MWh from source group 'oil'. 0 when status is no_data, because no report exists that day"
+solar_mwh,float64,history,"Daily MWh from source group 'solar'. 0 when status is no_data, because no report exists that day"
+solar_est_mwh,float64,history,"Daily MWh from source group 'solar_est'. 0 when status is no_data, because no report exists that day"
+wind_mwh,float64,history,"Daily MWh from source group 'wind'. 0 when status is no_data, because no report exists that day"
+plants_reporting,int64,history,Number of plants with a value that day
+firm_plants_missing,int64,quality label,Active coal or major hydro plants with a blank value that day
+firm_plants_missing_past,int64,history,"Same count, but active means reported in the previous 7 days, so it uses no later day"
+implausible_core_values,int64,history,"Core plant values removed as impossible that day. 0 when status is no_data, because no report exists that day"
+coal_units_running,int64,history,"Norochcholai coal units with output above zero (0 to 3). 0 when status is no_data, because no report exists that day"
+year,int64,known in advance,Calendar year
+month,int64,known in advance,Month 1 to 12
+day_of_week,int64,known in advance,0 Monday to 6 Sunday
+is_weekend,bool,known in advance,Saturday or Sunday
+is_public_holiday,bool,known in advance,"Sri Lankan public holiday (holidays package, LK)"
+holiday_name,str,known in advance,"Holiday names, joined with '; ' when several fall on the same day"
+is_poya,bool,known in advance,Full moon Poya day
+is_special_holiday,bool,known in advance,Special public holiday declared by the government
+is_bridge_day,bool,known in advance,Working day with a holiday or weekend on both sides
+is_day_before_holiday,bool,known in advance,Day before a public holiday
+is_day_after_holiday,bool,known in advance,Day after a public holiday
+is_avurudu_period,bool,known in advance,Sinhala and Tamil New Year period (2 days before to 3 days after)
+is_vesak_period,bool,known in advance,Vesak Poya with the day before and after
+is_year_end_period,bool,known in advance,24 December to 1 January
+monsoon_season,str,known in advance,"northeast_monsoon, first_intermonsoon, southwest_monsoon or second_intermonsoon"
+supply_event_id,str,context,Event id from sri_lanka_grid_events.csv
+is_supply_disruption,bool,context,"Blackout, rationing or cyclone day"
+is_load_shedding,bool,context,"Scheduled power cut period (2019, 2022), kept in the target with this flag"
+demand_event_id,str,context,Event id from sri_lanka_demand_events.csv
+is_covid_lockdown,bool,context,Island wide COVID 19 lockdown
+is_fuel_crisis_restriction,bool,context,2022 fuel crisis work from home and school closures
+is_curfew,bool,context,Nationwide curfew (9 to 15 May 2022)
+is_demand_disruption,bool,context,"One off demand event day, removed from the target"
