@@ -15,7 +15,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import multiprocessing
 import os
+import shutil
+import subprocess
 import sys
 import time
 from collections.abc import Callable
@@ -60,6 +63,15 @@ def save_forecasts(name: str, preds) -> None:
     path = OUT / "forecasts" / f"{name.replace(' ', '_')}.csv"
     path.parent.mkdir(parents=True, exist_ok=True)
     preds.assign(model=name).to_csv(path, float_format="%.6f")
+
+
+def gpu_name() -> str | None:
+    """Name of the NVIDIA GPU visible to CUDA, or None when there is none."""
+    if shutil.which("nvidia-smi") is None:
+        return None
+    query = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"], capture_output=True, text=True)
+    name = query.stdout.strip().splitlines()[0] if query.returncode == 0 and query.stdout.strip() else None
+    return name
 
 
 def _slug(name: str) -> str:
@@ -218,7 +230,8 @@ def run_benchmark(trials: int = 40, workers: int = 6, threads: int = 1, models: 
     for name in results:
         log(f"{name:28s} loaded from a completed earlier run")
     classical_names = [*RULE_BASED, "seasonal arima"]
-    with ProcessPoolExecutor(max_workers=workers) as pool:
+    # Fresh worker processes (spawn) on every platform: forking a notebook kernel is unsafe with CUDA libraries.
+    with ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn")) as pool:
         jobs = []
         if not all(name in results for name in classical_names):
             jobs.append(pool.submit(classical, trials))  # the seasonal ARIMA is long, so it starts first
@@ -241,7 +254,8 @@ def run_benchmark(trials: int = 40, workers: int = 6, threads: int = 1, models: 
                          "pruning": "median pruning of the running mean MAE after fold 2, from trial 11",
                          "objective": "mean validation MAE over the folds (GWh)", "seed": data["cfg"].seed,
                          "folds": len(data["folds"]), "target": "ratio", "features": data["features"]},
-            "dataset_sha256": data["digest"], "cpu_threads": os.cpu_count(), "workers": workers,
+            "dataset_sha256": data["digest"], "cpu_threads": os.cpu_count(), "gpu": gpu_name() if gpu else None,
+            "platform": sys.platform, "workers": workers,
             "threads_per_model": threads, "gpu_models": list(GPU_MODELS) if gpu else [], "total_seconds": round(time.time() - started, 1),
             "versions": {"python": sys.version.split()[0],
                          **{p: metadata.version(p) for p in ("optuna", "scikit-learn", "xgboost", "lightgbm",
