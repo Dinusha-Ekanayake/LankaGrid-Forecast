@@ -10,7 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from sklearn.ensemble import AdaBoostRegressor, ExtraTreesRegressor, RandomForestRegressor
+from sklearn.ensemble import AdaBoostRegressor, BaggingRegressor, ExtraTreesRegressor, RandomForestRegressor
 from sklearn.gaussian_process import GaussianProcessRegressor
 from sklearn.gaussian_process.kernels import RBF, ConstantKernel, Matern, RationalQuadratic, WhiteKernel
 from sklearn.impute import SimpleImputer
@@ -73,6 +73,16 @@ SPECS: dict[str, ModelSpec] = {s.name: s for s in [
               lambda p, X, seed, threads, device: _tree(X, RandomForestRegressor(**p, n_jobs=threads, random_state=seed))),
     ModelSpec("extra trees", 3, _forest_space,
               lambda p, X, seed, threads, device: _tree(X, ExtraTreesRegressor(**p, n_jobs=threads, random_state=seed))),
+    ModelSpec("bagged trees", 3,
+              lambda t: {"n_estimators": t.suggest_int("n_estimators", 100, 800, step=100),
+                         "max_depth": t.suggest_int("max_depth", 4, 24),
+                         "min_samples_leaf": t.suggest_int("min_samples_leaf", 1, 40, log=True),
+                         "max_samples": t.suggest_float("max_samples", 0.5, 1.0),
+                         "max_features": t.suggest_float("max_features", 0.5, 1.0)},
+              lambda p, X, seed, threads, device: _tree(X, BaggingRegressor(
+                  DecisionTreeRegressor(max_depth=p["max_depth"], min_samples_leaf=p["min_samples_leaf"]),
+                  n_estimators=p["n_estimators"], max_samples=p["max_samples"], max_features=p["max_features"],
+                  n_jobs=threads, random_state=seed))),
     ModelSpec("adaboost", 3,
               lambda t: {"n_estimators": t.suggest_int("n_estimators", 50, 500, step=50),
                          "learning_rate": t.suggest_float("learning_rate", 0.01, 1.0, log=True),

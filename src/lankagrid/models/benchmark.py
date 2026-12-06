@@ -7,10 +7,12 @@ Protocol, identical for every learned model:
   of trials per model, minimising the mean validation MAE over the five folds. A model whose search space is
   small and discrete (the Gaussian process kernel) is enumerated exhaustively instead;
 - the best parameters are refitted on each fold and their validation forecasts saved.
-Model combinations (equal weight average and stacking) use the tuned single complex models as members. Rule
-based baselines need no fit. After tuning, every complex model that accepts sample weights is refitted with its
-tuned parameters under the two rare day weighting schemes of weighting.py, which tests whether weighting the
-special days corrects the imbalance between ordinary and special days.
+Model combinations (equal and inverse error weighted averages, stacking, greedy ensemble selection and special
+day stacking, see ensemble.py) use the tuned single complex models as members. Rule based baselines need no
+fit. After tuning, every complex model that accepts sample weights is refitted with its tuned parameters under
+the two rare day weighting schemes of weighting.py, which tests whether weighting the special days corrects the
+imbalance between ordinary and special days. Two averaging variants of single models are also refitted: seed
+bagging of the gradient boosting models and the mean of the best tuning trials of each complex model.
 Models are tuned in parallel processes on the CPU. The locked test year is never read.
 """
 from __future__ import annotations
@@ -33,17 +35,36 @@ from queue import Empty
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "reports" / "benchmark"
 # Most expensive first, so the slowest studies do not run alone at the end of the benchmark.
-COST_ORDER = ("gaussian process", "adaboost", "random forest", "catboost", "extra trees", "lightgbm", "xgboost",
-              "svr", "decision tree", "ridge")
+COST_ORDER = ("gaussian process", "adaboost", "random forest", "bagged trees", "catboost", "extra trees",
+              "lightgbm", "xgboost", "svr", "decision tree", "ridge")
 # Identifies the tuning protocol. A saved result is reused only when it was produced under the same protocol.
 PROTOCOL = "tpe-10-start, median pruning after fold 2, gpu boosting"
 RULE_BASED = {"weekly naive": "lag_7", "weekday mean": "same_weekday_mean", "weekday median": "same_weekday_median"}
-COMBINED = ("average of complex models", "stacking of complex models")
+COMBINATION_LABELS = {"average": "average of complex models",
+                      "weighted average": "weighted average of complex models",
+                      "stacking": "stacking of complex models",
+                      "greedy selection": "greedy selection of complex models",
+                      "special day stacking": "special day stacking of complex models"}
+COMBINED = tuple(COMBINATION_LABELS.values())
 UNWEIGHTED = ("gaussian process",)  # complex models whose fit does not accept sample weights
+SEED_BAGGED = ("xgboost", "lightgbm", "catboost")  # models whose fit depends most on the random seed
+SEED_COUNT = 5
+TOP_TRIALS = 5
+NO_TOP_TRIALS = ("gaussian process",)  # its four kernel options are not a ranking of nearby parameter sets
 
 
 def weighted_name(model: str, scheme: str) -> str:
     return f"{model} ({scheme} weights)"
+
+
+def seed_bagged_name(model: str) -> str:
+    return f"{model} ({SEED_COUNT} seeds)"
+
+
+def top_trials_name(model: str) -> str:
+    return f"{model} (best {TOP_TRIALS} trials)"
+
+
 REPORT_EVERY = 5        # trials between progress messages of one study
 HEARTBEAT_SECONDS = 120  # longest silence before the log lists the models still running
 POLL_SECONDS = 2
@@ -200,7 +221,8 @@ def tune(name: str, trials: int, threads: int, device: str = "cpu", progress=Non
 
 
 def combinations(tuned: dict, threads: int, log: Callable[[str], None] | None = None) -> list[dict]:
-    """Equal weight average and stacking of the tuned single complex models, each on the device it was tuned on."""
+    """Every combination method of ensemble.py on the tuned single complex models, each on the device it was
+    tuned on. The methods share one cache, so the members are fitted once per fold for all of them."""
     from lankagrid.models import evaluate as E
     from lankagrid.models.candidates import SPECS, model_factory
     from lankagrid.models.ensemble import ModelCombination
@@ -210,12 +232,12 @@ def combinations(tuned: dict, threads: int, log: Callable[[str], None] | None = 
     members = {name: model_factory(name, info["params"], data["X"], data["features"], seed, threads,
                                    info.get("device", "cpu"))
                for name, info in tuned.items() if SPECS[name].rank == 3}
-    results = []
-    for method, label in (("average", "average of complex models"), ("stacking", "stacking of complex models")):
+    results, cache = [], {}
+    for method, label in COMBINATION_LABELS.items():
         started, fitted = time.time(), []
 
         def factory():
-            model = ModelCombination(members, method)
+            model = ModelCombination(members, method, cache=cache)
             fitted.append(model)
             if log is not None:
                 log(f"{label:40s} fitting fold {len(fitted)}/{len(data['folds'])} with {len(members)} members, "
@@ -258,6 +280,56 @@ def weighted(name: str, params: dict, scheme: str, budget: int, threads: int, de
     return save_summary({"model": label, "rank": SPECS[name].rank, "base_model": name, "weighting": scheme,
                          "base_params": params, "device": device, "seconds": round(time.time() - started, 1)},
                         budget)
+
+
+def best_trials(name: str, count: int = TOP_TRIALS) -> list[dict]:
+    """Parameters of the best complete trials of a model's saved study, best first."""
+    import pandas as pd
+
+    trials = pd.read_csv(OUT / "trials" / f"{_slug(name)}.csv")
+    best = trials[trials["state"] == "COMPLETE"].nsmallest(count, "value")
+    if len(best) < count:
+        raise RuntimeError(f"{name} has only {len(best)} complete trials, {count} are needed")
+    columns = [c for c in best.columns if c.startswith("params_")]
+    return [{c.removeprefix("params_"): (v.item() if hasattr(v, "item") else v) for c, v in row.items()}
+            for _, row in best[columns].iterrows()]
+
+
+def averaged(name: str, kind: str, params: dict, budget: int, threads: int, device: str = "cpu",
+             progress=None) -> dict:
+    """Refit the mean of several versions of a tuned model on each fold and save its validation forecasts.
+
+    kind "seeds" averages the tuned parameters under SEED_COUNT random seeds (seed bagging). kind "trials"
+    averages the parameters of the TOP_TRIALS best tuning trials.
+    """
+    from lankagrid.models import evaluate as E
+    from lankagrid.models.candidates import SPECS, model_factory
+    import numpy as np
+
+    from lankagrid.models.ensemble import MeanOfModels
+
+    data = load()
+    seed = data["cfg"].seed
+    build = lambda p, s: model_factory(name, p, data["X"], data["features"], s, threads, device)  # noqa: E731
+    if kind == "seeds":
+        label, versions = seed_bagged_name(name), [build(params, seed + i) for i in range(SEED_COUNT)]
+        detail = {"base_params": params, "seeds": [seed + i for i in range(SEED_COUNT)]}
+    elif kind == "trials":
+        chosen = best_trials(name)
+        # The best trial is the tuned model. Its exact parameters replace the rounded copy read from the CSV.
+        if not all(np.isclose(chosen[0][k], v) if isinstance(v, float) else chosen[0][k] == v
+                   for k, v in params.items()):
+            raise RuntimeError(f"the best saved trial of {name} differs from its tuned parameters")
+        chosen[0] = dict(params)
+        label, versions = top_trials_name(name), [build(p, seed) for p in chosen]
+        detail = {"trial_params": chosen}
+    else:
+        raise ValueError(f"kind must be 'seeds' or 'trials', got {kind!r}")
+    started = time.time()
+    _say(progress, f"{label:40s} started")
+    save_forecasts(label, E.cross_validate(lambda: MeanOfModels(versions), data["X"], data["y"], data["folds"]))
+    return save_summary({"model": label, "rank": SPECS[name].rank, "base_model": name, "averaging": kind,
+                         **detail, "device": device, "seconds": round(time.time() - started, 1)}, budget)
 
 
 def _collect(labels: dict, progress, results: dict, log: Callable[[str], None], started: float) -> None:
@@ -306,7 +378,11 @@ def run_benchmark(trials: int = 40, workers: int = 6, threads: int = 1, models: 
 
     weighting_jobs = [(name, scheme) for name in names if SPECS[name].rank == 3 and name not in UNWEIGHTED
                       for scheme in SCHEMES]
-    known = {*RULE_BASED, *names, *COMBINED, *(weighted_name(n, s) for n, s in weighting_jobs)}
+    averaging_jobs = ([(name, "seeds") for name in names if name in SEED_BAGGED]
+                      + [(name, "trials") for name in names if SPECS[name].rank == 3 and name not in NO_TOP_TRIALS])
+    averaged_name = {"seeds": seed_bagged_name, "trials": top_trials_name}
+    known = {*RULE_BASED, *names, *COMBINED, *(weighted_name(n, s) for n, s in weighting_jobs),
+             *(averaged_name[k](n) for n, k in averaging_jobs)}
     started = time.time()
     # Only models of the current candidate set are reused, so results of removed models are ignored.
     results = {k: v for k, v in completed(trials).items() if k in known} if resume else {}
@@ -336,9 +412,18 @@ def run_benchmark(trials: int = 40, workers: int = 6, threads: int = 1, models: 
                 job = pool.submit(weighted, name, tuned["params"], scheme, trials, threads,
                                   tuned.get("device", "cpu"), progress)
                 labels[job] = weighted_name(name, scheme)
+        # Averaging variants: seed bagging and the mean of the best tuning trials of each model.
+        for name, kind in averaging_jobs:
+            if averaged_name[kind](name) not in results:
+                tuned = results[name]
+                job = pool.submit(averaged, name, kind, tuned["params"], trials, threads,
+                                  tuned.get("device", "cpu"), progress)
+                labels[job] = averaged_name[kind](name)
         _collect(labels, progress, results, log, started)
     learned = {k: v for k, v in results.items() if "params" in v}
-    if not all(name in results for name in COMBINED):
+    members = {k for k, v in learned.items() if SPECS[k].rank == 3}
+    # Combinations are recomputed when one is missing or when the set of tuned complex models has changed.
+    if not all(name in results and set(results[name].get("members", [])) == members for name in COMBINED):
         for item in combinations(learned, threads=workers * threads, log=log):
             results[item["model"]] = save_summary(item, trials)
             log(f"{item['model']:40s} finished after {time.time() - started:6.0f} s")
@@ -352,6 +437,10 @@ def run_benchmark(trials: int = 40, workers: int = 6, threads: int = 1, models: 
             "platform": sys.platform, "workers": workers,
             "threads_per_model": threads, "gpu_models": list(GPU_MODELS) if gpu else [], "total_seconds": round(time.time() - started, 1),
             "rare_day_weighting": {"schemes": list(SCHEMES), "models": sorted({n for n, _ in weighting_jobs})},
+            "averaging": {"seed_bagging": {"models": [n for n, k in averaging_jobs if k == "seeds"],
+                                           "seeds": SEED_COUNT},
+                          "best_trials": {"models": [n for n, k in averaging_jobs if k == "trials"],
+                                          "trials": TOP_TRIALS}},
             "versions": {"python": sys.version.split()[0],
                          **{p: metadata.version(p) for p in ("optuna", "scikit-learn", "xgboost", "lightgbm",
                                                              "catboost")}},
