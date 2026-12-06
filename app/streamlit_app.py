@@ -5,6 +5,7 @@ Run with: streamlit run app/streamlit_app.py
 from __future__ import annotations
 
 import sys
+from importlib import reload
 from pathlib import Path
 
 import altair as alt
@@ -17,6 +18,11 @@ sys.path.insert(0, str(ROOT / "src"))
 from lankagrid import serving as S  # noqa: E402
 from lankagrid.models import explain as X  # noqa: E402
 from lankagrid.models.config import TrainingConfig  # noqa: E402
+
+# Streamlit can rerun the updated entry point in a worker that still has the
+# pre-refresh serving module loaded. Refresh that module before using its API.
+if not hasattr(S, "live_release_key"):
+    S = reload(S)
 
 HISTORY_DAYS = 60
 BLUE, RED, TEAL, AMBER = "#1f6feb", "#d1495b", "#16837A", "#F0A202"
