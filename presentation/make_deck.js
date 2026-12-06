@@ -236,6 +236,33 @@ const errorShare = (best.mae / ds.mean_gwh) * 100;
     + "Paired Diebold Mariano tests with a Holm correction are in notebook 05.");
 }
 
+// 7b. Validation and test errors
+{
+  const s = content("Validation and test errors");
+  const lb2 = D.leaderboard, sel = best.name.replace(" of complex models", "");
+  s.addChart(pres.charts.BAR, [{ name: sel, labels: lb2.fold_years, values: lb2.by_fold[D.selected] },
+    { name: "Ridge", labels: lb2.fold_years, values: lb2.by_fold["ridge"] },
+    { name: "Weekday mean", labels: lb2.fold_years, values: lb2.by_fold["weekday mean"] }], {
+    x: 0.3, y: 1.0, w: 5.2, h: 3.9, barDir: "col", ...chartText(), showLegend: true, legendPos: "b", legendFontSize: 10,
+    legendFontFace: "+mn-lt", legendColor: HEX.muted, chartColors: [HEX.amber, "486581", HEX.grey], showValue: true,
+    dataLabelPosition: "outEnd", dataLabelFormatCode: "0.0", dataLabelColor: HEX.muted, showTitle: true,
+    title: "Validation error by year (MAE, GWh)", valAxisHidden: true, valGridLine: { style: "none" }, barGapWidthPct: 50, objectName: "fold chart" });
+  const th = (t, i) => ({ text: t, options: { bold: true, color: "FFFFFF", fill: { color: HEX.navy }, align: i ? "right" : "left" } });
+  const cell = (t, i, o = {}) => ({ text: t, options: { align: i ? "right" : "left", color: HEX.navy, fill: { color: "FFFFFF" }, ...o } });
+  const v = best, t = test ? test.metrics : null;
+  const valRow = ["Validation, 5 years", fmt(v.mae), fmt(v.rmse), fmt(v.mape, 1), fmt(v.r2)].map((x, i) => cell(x, i));
+  const testRow = ["Test year, once", ...(t ? [fmt(t.MAE), fmt(t.RMSE), fmt(t.MAPE, 1), fmt(t.R2)] : ["to come", "", "", ""])]
+    .map((x, i) => cell(x, i, t ? { bold: true } : { italic: true, color: HEX.muted }));
+  s.addTable([["Data", "MAE", "RMSE", "MAPE %", "R2"].map(th), valRow, testRow], { x: 5.7, y: 1.3, w: 3.8, colW: [1.4, 0.6, 0.6, 0.7, 0.5], rowH: 0.4,
+    fontSize: 11, fontFace: "Calibri", border: { type: "solid", pt: 0.5, color: HEX.grid }, valign: "middle", margin: [0, 0.06, 0, 0.06], objectName: "error table" });
+  s.addText([{ text: `${sel}, MAE in GWh.`, options: { bold: true, breakLine: true } },
+    { text: "Validation: five expanding folds, never shuffled, the model never sees the year it is scored on.", options: { bullet: true, breakLine: true } },
+    { text: t ? "Test: refit on all development data, scored once on Dec 2025 to Dec 2026." : "Test: Dec 2025 to Dec 2026, scored once after the model is chosen.", options: { bullet: true } }],
+    { x: 5.7, y: 2.9, w: 3.8, h: 1.9, fontSize: 12, color: C.text1, margin: 0, valign: "top", paraSpaceAfter: 6, isTextBox: true, objectName: "error notes" });
+  s.addNotes("About 30 seconds. The chart shows the validation error for each of the five years against two baselines, so the gain is not "
+    + "a one year effect. The table sets the validation error beside the test year, which is scored once on data the model never saw.");
+}
+
 // 7. Final model
 {
   const s = content(`Final model: ${best.name.toLowerCase()}`);

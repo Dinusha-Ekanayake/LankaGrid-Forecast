@@ -84,7 +84,10 @@ def leaderboard(data: dict) -> dict:
     rows = [{"name": pretty(r["model"]), "key": r["model"], "rank": int(r["rank"]), "mae": float(r["MAE"]),
              "rmse": float(r["RMSE"]), "mape": float(r["MAPE"]), "r2": float(r["R2"]), "skill": float(r["skill"])}
             for r in table.to_dict("records")]
-    return {"rows": rows, "selected": selected, "final": final_model(info, forecasts, selected), "hours": round(info.get("total_seconds", 0) / 3600, 1),
+    by_fold = {name: (forecasts[forecasts["model"] == name].assign(err=lambda d: (d["forecast"] - d["actual"]).abs())
+                      .groupby("fold")["err"].mean().round(2).tolist()) for name in (selected, "ridge", "weekday mean")}
+    return {"by_fold": by_fold, "fold_years": [str(2020 + i) for i in range(1, len(by_fold[selected]) + 1)],
+            "rows": rows, "selected": selected, "final": final_model(info, forecasts, selected), "hours": round(info.get("total_seconds", 0) / 3600, 1),
             "cpu_threads": info.get("cpu_threads")}
 
 

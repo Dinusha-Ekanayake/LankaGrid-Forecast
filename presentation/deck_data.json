@@ -473,6 +473,36 @@
   "peak_gwh": 50.4
  },
  "leaderboard": {
+  "by_fold": {
+   "greedy selection of complex models": [
+    1.41,
+    1.41,
+    1.16,
+    1.44,
+    1.4
+   ],
+   "ridge": [
+    1.44,
+    1.47,
+    1.17,
+    1.56,
+    1.49
+   ],
+   "weekday mean": [
+    2.64,
+    2.34,
+    2.04,
+    2.68,
+    2.43
+   ]
+  },
+  "fold_years": [
+   "2021",
+   "2022",
+   "2023",
+   "2024",
+   "2025"
+  ],
   "rows": [
    {
     "name": "Greedy selection of complex models",
