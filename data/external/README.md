@@ -47,14 +47,15 @@ among the unexplained outliers of notebook 03 is treated by the same rule.
 
 ## `pucsl_value_exclusions.csv`
 
-Plant values that the statistical rules cannot detect but that are shown to be wrong. Columns: `date`,
+Plant values that the statistical rules cannot detect but that are shown to be wrong. A zero is never evidence on its own:
+core plants report zero during maintenance outages and economic shutdowns. Columns: `date`,
 `plant_id`, `plant_name`, `reported_mwh`, `reason`, `evidence`. Each listed value is treated as an implausible
 value: it is left out of the totals and its day gets `flag_implausible_value`. The build stops with an error if a
 listed value does not exist in the archive.
 
 | Date | Plants | Evidence |
 |---|---|---|
-| 2021-07-19 | KCCP (57), LVPS 3 (34) | A combined report: plants that report zero on every other day that week report output only on this day, and LVPS 3 exceeds its 24 hour maximum. Without the two values the national total matches the neighbouring days |
+| 2021-07-19 | KCCP (57), LVPS 3 (34) | A combined report: the day's total is 24 percent above the neighbouring days, LVPS 3 exceeds its physical 24 hour maximum, and several plants report output only on this day. Without the two values the national total matches the neighbouring days |
 
 ## `sri_lanka_elections.csv`
 

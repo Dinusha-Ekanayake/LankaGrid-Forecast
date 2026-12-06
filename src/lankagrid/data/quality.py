@@ -90,7 +90,14 @@ def flag_missing_firm_reports(df: pd.DataFrame, window_days: int = 7, centred: b
 
 
 def daily_source_totals(df: pd.DataFrame) -> pd.DataFrame:
-    """Daily MWh per source group. Implausible values are left out of the sums."""
+    """Daily MWh per source group. Implausible values are left out of the sums.
+
+    Raises if a row with a value has an energy type outside SOURCE_GROUPS, so that a new kind of plant in a
+    future download is never dropped from the totals without notice.
+    """
+    unmapped = df.loc[df["energy_mwh"].notna() & ~df["energy_type"].isin(list(SOURCE_GROUPS)), "energy_type"]
+    if not unmapped.empty:
+        raise ValueError(f"energy types without a source group: {sorted(unmapped.unique())}")
     usable = df[~df["is_implausible"]].assign(group=df["energy_type"].map(SOURCE_GROUPS))
     wide = usable.pivot_table(index="date", columns="group", values="energy_mwh", aggfunc="sum",
                               fill_value=0.0)

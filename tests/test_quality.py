@@ -141,3 +141,10 @@ def test_bool_runs():
     idx = pd.date_range("2024-01-01", periods=6, freq="D")
     runs = quality.bool_runs(pd.Series([False, True, True, False, True, False], index=idx))
     assert [r[2] for r in runs] == [2, 1]
+
+
+def test_daily_source_totals_rejects_an_unknown_energy_type():
+    df = plant_rows([100.0], energy_type="Tidal")
+    df["is_implausible"] = False
+    with pytest.raises(ValueError):
+        quality.daily_source_totals(df)
