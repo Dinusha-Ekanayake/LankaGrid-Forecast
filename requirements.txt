@@ -9,10 +9,14 @@ seaborn==0.13.2
 pandera==0.36.0
 statsmodels==0.15.0
 scipy==1.18.1
+scikit-learn==1.8.0
+xgboost==3.4.1
+lightgbm==4.7.0
+catboost==1.2.10
+optuna==5.1.0
 
 # notebooks and tests
 ipykernel==7.3.0
 nbformat
 nbconvert
 pytest==9.1.1
-scikit-learn==1.8.0
