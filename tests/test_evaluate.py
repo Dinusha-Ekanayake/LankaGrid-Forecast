@@ -238,3 +238,13 @@ def test_selection_lets_a_complex_model_win_when_it_is_clearly_better():
     per_fold = pd.DataFrame({1: [2.0, 1.20, 1.19, 1.00], 2: [2.0, 1.25, 1.27, 1.05], 3: [2.0, 1.10, 1.08, 0.95]},
                             index=["base", "ridge", "boosting", "stacking"])
     assert E.select_model(per_fold, "base", {"base": 0, "ridge": 1, "boosting": 3, "stacking": 4}) == "stacking"
+
+
+def test_selection_with_a_minimum_rank_keeps_simple_models_as_baselines_only():
+    per_fold = pd.DataFrame({1: [2.0, 1.00, 0.98], 2: [2.0, 1.20, 1.21], 3: [2.0, 1.10, 1.09]},
+                            index=["base", "simple", "complex"])
+    ranks = {"base": 0, "simple": 1, "complex": 3}
+    assert E.select_model(per_fold, "base", ranks) == "simple"
+    assert E.select_model(per_fold, "base", ranks, min_rank=3) == "complex"
+    with pytest.raises(ValueError):
+        E.select_model(per_fold.drop(index="complex"), "base", {"base": 0, "simple": 1}, min_rank=3)

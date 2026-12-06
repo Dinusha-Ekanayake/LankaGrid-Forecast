@@ -63,10 +63,16 @@ class TransformedTargetModel:
     def _inputs(self, X: pd.DataFrame) -> pd.DataFrame:
         return X if self.columns is None else X[self.columns]
 
-    def fit(self, X: pd.DataFrame, y: pd.Series) -> TransformedTargetModel:
+    def fit(self, X: pd.DataFrame, y: pd.Series, sample_weight=None) -> TransformedTargetModel:
         z = self.target.forward(y, X)
         keep = z.notna().to_numpy() & np.isfinite(z.to_numpy())
-        self.estimator_ = clone(self.estimator).fit(self._inputs(X)[keep], z[keep])
+        params = {}
+        if sample_weight is not None:
+            weights = np.asarray(sample_weight, dtype=float)[keep]
+            # a pipeline routes the weights to its final step
+            steps = getattr(self.estimator, "steps", None)
+            params = {f"{steps[-1][0]}__sample_weight": weights} if steps else {"sample_weight": weights}
+        self.estimator_ = clone(self.estimator).fit(self._inputs(X)[keep], z[keep], **params)
         self.fallback_ = HistoryBaseline("lag_7").fit(X, y)
         return self
 

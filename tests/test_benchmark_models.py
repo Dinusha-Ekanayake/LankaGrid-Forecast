@@ -2,11 +2,9 @@ import numpy as np
 import optuna
 import pandas as pd
 import pytest
-from statsmodels.tsa.statespace.sarimax import SARIMAX
 
 from lankagrid.models import candidates as C
 from lankagrid.models.ensemble import ModelCombination
-from lankagrid.models.sarimax import SarimaxForecaster, calendar_regressors
 
 optuna.logging.set_verbosity(optuna.logging.WARNING)
 
@@ -85,36 +83,21 @@ def test_combination_rejects_unordered_rows_and_bad_methods():
         ModelCombination({"a": members["a"]}, "average")
 
 
-def sarimax_inputs(days=200):
-    X, y = frame(days=days, seed=3)
-    return X, y, np.log(y), calendar_regressors(X)
-
-
-def test_sarimax_two_step_forecast_matches_statsmodels():
-    X, y, log_y, regs = sarimax_inputs()
-    model = SarimaxForecaster(log_y, regs, orders=(((1, 1, 1), (0, 0, 0, 7)),)).fit(X.iloc[:150], y.iloc[:150])
-    target_day = X.index[160]
-    ours = model.predict(X.loc[[target_day]])[0]
-    # Reference: statsmodels forecast two steps beyond the last observation it is given (day 158).
-    endog = log_y.iloc[:159]
-    reference = model.result_.apply(endog, exog=regs.iloc[:159][model.columns_], refit=False)
-    expected = np.exp(reference.get_forecast(2, exog=regs.iloc[159:161][model.columns_]).predicted_mean.iloc[-1])
-    assert ours == pytest.approx(expected, rel=1e-6)
-
-
-def test_sarimax_forecast_ignores_data_after_t_minus_two():
-    X, y, log_y, regs = sarimax_inputs()
-    model = SarimaxForecaster(log_y, regs, orders=(((1, 1, 1), (0, 0, 0, 7)),)).fit(X.iloc[:150], y.iloc[:150])
-    day = X.index[170]
-    before = model.predict(X.loc[[day]])[0]
-    corrupted = log_y.copy()
-    corrupted.loc[day - pd.Timedelta(days=1):] += 5.0
-    model.log_history = corrupted
-    assert model.predict(X.loc[[day]])[0] == pytest.approx(before, rel=1e-9)
-
-
 def test_model_factory_rejects_unknown_devices_and_lists_gpu_models():
     X, _ = frame(days=60)
     with pytest.raises(ValueError):
         C.model_factory("xgboost", {}, X, ["lag_7"], seed=0, device="tpu")
     assert set(C.GPU_MODELS) <= set(C.SPECS)
+
+
+@pytest.mark.parametrize("name", [n for n, s in C.SPECS.items() if s.rank == 3 and n != "gaussian process"])
+def test_every_weighted_complex_model_accepts_rare_day_weights(name):
+    from lankagrid.models.weighting import RareDayWeighting
+
+    X, y = frame(days=300)
+    X["is_election_day"] = 0
+    params = C.SPECS[name].space(optuna.create_study().ask())
+    columns = ["lag_7", "day_of_week", "holiday_type", "days_from_new_year"]
+    model = RareDayWeighting(C.model_factory(name, params, X, columns, seed=0)(), "balanced")
+    forecast = model.fit(X.iloc[30:250], y.iloc[30:250]).predict(X.iloc[250:])
+    assert forecast.shape == (50,) and np.isfinite(forecast).all()

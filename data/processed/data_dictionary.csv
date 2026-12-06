@@ -10,24 +10,24 @@ flag_no_data,bool,quality label,Core total is zero or blank
 flag_implausible_value,bool,quality label,A core plant value was removed as impossible
 flag_incomplete_report,bool,quality label,A coal or major hydro plant that reported within 7 days either side is blank
 flag_unexplained_anomaly,bool,quality label,"Outside the band around the centred rolling median and not a holiday, festival or event day"
-core_raw_mwh,float64,history,Core total before bad days were masked (impossible plant values excluded)
-metered_total_mwh,float64,history,Core plus mini hydro and biomass (both reported from 2021-05-06)
-all_sources_mwh,float64,history,"All PUCSL sources, including estimated solar, estimated mini hydro and the battery"
-battery_mwh,float64,history,Daily MWh from source group 'battery'
-biomass_mwh,float64,history,Daily MWh from source group 'biomass'
-coal_mwh,float64,history,Daily MWh from source group 'coal'
-major_hydro_mwh,float64,history,Daily MWh from source group 'major_hydro'
-mini_hydro_mwh,float64,history,Daily MWh from source group 'mini_hydro'
-mini_hydro_est_mwh,float64,history,Daily MWh from source group 'mini_hydro_est'
-oil_mwh,float64,history,Daily MWh from source group 'oil'
-solar_mwh,float64,history,Daily MWh from source group 'solar'
-solar_est_mwh,float64,history,Daily MWh from source group 'solar_est'
-wind_mwh,float64,history,Daily MWh from source group 'wind'
+core_raw_mwh,float64,history,"Core total before bad days were masked (impossible plant values excluded). 0 when status is no_data, because no report exists that day"
+metered_total_mwh,float64,history,"Core plus mini hydro and biomass (both reported from 2021-05-06). 0 when status is no_data, because no report exists that day"
+all_sources_mwh,float64,history,"All PUCSL sources, including estimated solar, estimated mini hydro and the battery. 0 when status is no_data, because no report exists that day"
+battery_mwh,float64,history,"Net daily MWh of the grid battery energy storage system (BESS, 10 MWh capacity). Negative when the battery charged more than it discharged that day, as reported by PUCSL. Not part of the target. 0 when status is no_data, because no report exists that day"
+biomass_mwh,float64,history,"Daily MWh from source group 'biomass'. 0 when status is no_data, because no report exists that day"
+coal_mwh,float64,history,"Daily MWh from source group 'coal'. 0 when status is no_data, because no report exists that day"
+major_hydro_mwh,float64,history,"Daily MWh from source group 'major_hydro'. 0 when status is no_data, because no report exists that day"
+mini_hydro_mwh,float64,history,"Daily MWh from source group 'mini_hydro'. 0 when status is no_data, because no report exists that day"
+mini_hydro_est_mwh,float64,history,"Daily MWh from source group 'mini_hydro_est'. 0 when status is no_data, because no report exists that day"
+oil_mwh,float64,history,"Daily MWh from source group 'oil'. 0 when status is no_data, because no report exists that day"
+solar_mwh,float64,history,"Daily MWh from source group 'solar'. 0 when status is no_data, because no report exists that day"
+solar_est_mwh,float64,history,"Daily MWh from source group 'solar_est'. 0 when status is no_data, because no report exists that day"
+wind_mwh,float64,history,"Daily MWh from source group 'wind'. 0 when status is no_data, because no report exists that day"
 plants_reporting,int64,history,Number of plants with a value that day
 firm_plants_missing,int64,quality label,Active coal or major hydro plants with a blank value that day
 firm_plants_missing_past,int64,history,"Same count, but active means reported in the previous 7 days, so it uses no later day"
-implausible_core_values,int64,history,Core plant values removed as impossible that day
-coal_units_running,int64,history,Norochcholai coal units with output above zero (0 to 3)
+implausible_core_values,int64,history,"Core plant values removed as impossible that day. 0 when status is no_data, because no report exists that day"
+coal_units_running,int64,history,"Norochcholai coal units with output above zero (0 to 3). 0 when status is no_data, because no report exists that day"
 year,int64,known in advance,Calendar year
 month,int64,known in advance,Month 1 to 12
 day_of_week,int64,known in advance,0 Monday to 6 Sunday

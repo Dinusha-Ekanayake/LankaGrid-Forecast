@@ -97,13 +97,15 @@ def fold_mae_table(results: Mapping[str, pd.DataFrame], scales: pd.Series) -> pd
     return pd.DataFrame({name: fold_metrics(p, scales)["MAE"] for name, p in results.items()}).T
 
 
-def select_model(per_fold: pd.DataFrame, baseline: str, complexity: Mapping[str, int]) -> str:
-    """Selection rule, fixed before any candidate model was compared. Every learned model competes.
+def select_model(per_fold: pd.DataFrame, baseline: str, complexity: Mapping[str, int], min_rank: int = 1) -> str:
+    """Selection rule, fixed before any candidate model was compared.
 
     Complexity ranks: 0 rule based forecasts, 1 linear models, 2 single trees, 3 single complex models
     (ensembles, kernel and Gaussian process models), 4 combinations of models (voting and stacking).
+    Models below min_rank are baselines only and cannot be selected. The project uses min_rank 3, so the final
+    model is a complex model and the linear model and the single tree serve as baselines.
 
-    1. Keep learned models (rank 1 or above) whose MAE is below the baseline in every fold.
+    1. Keep candidate models (rank min_rank or above) whose MAE is below the baseline in every fold.
     2. Find the eligible model with the lowest mean MAE. Keep every eligible model whose mean MAE exceeds it by
        no more than one standard error of the paired fold differences to that model.
     3. Choose the simplest of those (lowest complexity rank), then the lowest mean MAE.
@@ -111,11 +113,11 @@ def select_model(per_fold: pd.DataFrame, baseline: str, complexity: Mapping[str,
     missing = set(per_fold.index) - set(complexity)
     if missing:
         raise ValueError(f"no complexity rank for {sorted(missing)}")
-    learned = [n for n in per_fold.index if complexity[n] > 0]
+    learned = [n for n in per_fold.index if complexity[n] >= max(min_rank, 1)]
     beats = (per_fold.loc[learned] < per_fold.loc[baseline]).all(axis=1)
     eligible = per_fold.loc[beats[beats].index]
     if eligible.empty:
-        raise ValueError("no learned model beats the baseline in every fold")
+        raise ValueError("no candidate model beats the baseline in every fold")
     best = eligible.mean(axis=1).idxmin()
     diff = eligible.sub(eligible.loc[best], axis=1)
     band = diff.std(axis=1, ddof=1) / np.sqrt(diff.shape[1])

@@ -16,6 +16,8 @@ import pandas as pd
 from lankagrid.data import build, quality
 
 TARGET, HISTORY, KNOWN, LABEL, CONTEXT = "target", "history", "known in advance", "quality label", "context"
+# Energy totals are written as 0 on days without a PUCSL report, so a 0 is only a real zero output on ok days.
+NO_REPORT = ". 0 when status is no_data, because no report exists that day"
 
 COLUMNS = {
     "date": ("Calendar day in Sri Lanka time (UTC+05:30)", KNOWN),
@@ -34,16 +36,20 @@ COLUMNS = {
                                LABEL),
     "flag_unexplained_anomaly": ("Outside the band around the centred rolling median and not a holiday, "
                                  "festival or event day", LABEL),
-    "core_raw_mwh": ("Core total before bad days were masked (impossible plant values excluded)", HISTORY),
-    "metered_total_mwh": ("Core plus mini hydro and biomass (both reported from 2021-05-06)", HISTORY),
-    "all_sources_mwh": ("All PUCSL sources, including estimated solar, estimated mini hydro and the battery",
-                        HISTORY),
+    "core_raw_mwh": ("Core total before bad days were masked (impossible plant values excluded)" + NO_REPORT,
+                     HISTORY),
+    "metered_total_mwh": ("Core plus mini hydro and biomass (both reported from 2021-05-06)" + NO_REPORT, HISTORY),
+    "all_sources_mwh": ("All PUCSL sources, including estimated solar, estimated mini hydro and the battery"
+                        + NO_REPORT, HISTORY),
+    "battery_mwh": ("Net daily MWh of the grid battery energy storage system (BESS, 10 MWh capacity). Negative "
+                    "when the battery charged more than it discharged that day, as reported by PUCSL. Not part "
+                    "of the target" + NO_REPORT, HISTORY),
     "plants_reporting": ("Number of plants with a value that day", HISTORY),
     "firm_plants_missing": ("Active coal or major hydro plants with a blank value that day", LABEL),
     "firm_plants_missing_past": ("Same count, but active means reported in the previous 7 days, so it "
                                  "uses no later day", HISTORY),
-    "implausible_core_values": ("Core plant values removed as impossible that day", HISTORY),
-    "coal_units_running": ("Norochcholai coal units with output above zero (0 to 3)", HISTORY),
+    "implausible_core_values": ("Core plant values removed as impossible that day" + NO_REPORT, HISTORY),
+    "coal_units_running": ("Norochcholai coal units with output above zero (0 to 3)" + NO_REPORT, HISTORY),
     "year": ("Calendar year", KNOWN), "month": ("Month 1 to 12", KNOWN),
     "day_of_week": ("0 Monday to 6 Sunday", KNOWN), "is_weekend": ("Saturday or Sunday", KNOWN),
     "is_public_holiday": ("Sri Lankan public holiday (holidays package, LK)", KNOWN),
@@ -73,7 +79,7 @@ def describe(column: str) -> tuple[str, str]:
         return COLUMNS[column]
     group = column.removesuffix("_mwh")
     if column.endswith("_mwh") and group in set(quality.SOURCE_GROUPS.values()):
-        return f"Daily MWh from source group '{group}'", HISTORY
+        return f"Daily MWh from source group '{group}'" + NO_REPORT, HISTORY
     raise KeyError(f"no description for column {column!r}")
 
 

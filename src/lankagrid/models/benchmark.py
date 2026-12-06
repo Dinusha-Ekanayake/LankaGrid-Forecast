@@ -7,8 +7,10 @@ Protocol, identical for every learned model:
   of trials per model, minimising the mean validation MAE over the five folds. A model whose search space is
   small and discrete (the Gaussian process kernel) is enumerated exhaustively instead;
 - the best parameters are refitted on each fold and their validation forecasts saved.
-Model combinations (equal weight average and stacking) use the tuned single complex models as members. The
-seasonal ARIMA baseline selects its order by AIC within each fold. Rule based baselines need no fit.
+Model combinations (equal weight average and stacking) use the tuned single complex models as members. Rule
+based baselines need no fit. After tuning, every complex model that accepts sample weights is refitted with its
+tuned parameters under the two rare day weighting schemes of weighting.py, which tests whether weighting the
+special days corrects the imbalance between ordinary and special days.
 Models are tuned in parallel processes on the CPU. The locked test year is never read.
 """
 from __future__ import annotations
@@ -36,6 +38,12 @@ COST_ORDER = ("gaussian process", "adaboost", "random forest", "catboost", "extr
 # Identifies the tuning protocol. A saved result is reused only when it was produced under the same protocol.
 PROTOCOL = "tpe-10-start, median pruning after fold 2, gpu boosting"
 RULE_BASED = {"weekly naive": "lag_7", "weekday mean": "same_weekday_mean", "weekday median": "same_weekday_median"}
+COMBINED = ("average of complex models", "stacking of complex models")
+UNWEIGHTED = ("gaussian process",)  # complex models whose fit does not accept sample weights
+
+
+def weighted_name(model: str, scheme: str) -> str:
+    return f"{model} ({scheme} weights)"
 REPORT_EVERY = 5        # trials between progress messages of one study
 HEARTBEAT_SECONDS = 120  # longest silence before the log lists the models still running
 POLL_SECONDS = 2
@@ -57,7 +65,7 @@ def progress_callback(name: str, n_trials: int, progress, started: float, every:
             return
         complete = [t for t in study.trials if t.state == optuna.trial.TrialState.COMPLETE]
         best = f"best MAE {min(t.value for t in complete):.3f} GWh" if complete else "no complete trial yet"
-        _say(progress, f"{name:28s} trial {done:3d}/{n_trials}, {best}, {time.time() - started:5.0f} s")
+        _say(progress, f"{name:40s} trial {done:3d}/{n_trials}, {best}, {time.time() - started:5.0f} s")
 
     return report
 
@@ -175,12 +183,12 @@ def tune(name: str, trials: int, threads: int, device: str = "cpu", progress=Non
         return float(np.mean(scores))
 
     started = time.time()
-    _say(progress, f"{name:28s} started, {n_trials} trials on {device}")
+    _say(progress, f"{name:40s} started, {n_trials} trials on {device}")
     study = optuna.create_study(study_name=name, direction="minimize", sampler=sampler, pruner=pruner)
     every = 1 if spec.grid else REPORT_EVERY
     study.optimize(objective, n_trials=n_trials, callbacks=[progress_callback(name, n_trials, progress, started, every)])
     best = study.best_trial
-    _say(progress, f"{name:28s} refitting the best trial on every fold")
+    _say(progress, f"{name:40s} refitting the best trial on every fold")
     save_forecasts(name, run(best.params))
     trials_table = study.trials_dataframe(attrs=("number", "value", "params", "user_attrs", "duration", "state"))
     trials_table.assign(model=name).to_csv(OUT / "trials" / f"{name.replace(' ', '_')}.csv", index=False)
@@ -210,7 +218,7 @@ def combinations(tuned: dict, threads: int, log: Callable[[str], None] | None = 
             model = ModelCombination(members, method)
             fitted.append(model)
             if log is not None:
-                log(f"{label:28s} fitting fold {len(fitted)}/{len(data['folds'])} with {len(members)} members, "
+                log(f"{label:40s} fitting fold {len(fitted)}/{len(data['folds'])} with {len(members)} members, "
                     f"{time.time() - started:5.0f} s")
             return model
 
@@ -221,33 +229,35 @@ def combinations(tuned: dict, threads: int, log: Callable[[str], None] | None = 
     return results
 
 
-def classical(budget: int, progress=None) -> list[dict]:
-    """Rule based baselines and the seasonal ARIMA baseline."""
+def rule_based(budget: int) -> list[dict]:
+    """Rule based baselines. They need no fit, so they run in the main process."""
     from lankagrid.models import evaluate as E
     from lankagrid.models.baselines import HistoryBaseline
-    from lankagrid.models.sarimax import SarimaxForecaster, calendar_regressors, usable_history
 
     data = load()
     results = []
     for name, column in RULE_BASED.items():
         save_forecasts(name, E.cross_validate(lambda c=column: HistoryBaseline(c), data["X"], data["y"], data["folds"]))
         results.append(save_summary({"model": name, "rank": 0}, budget))
-    started, fitted = time.time(), []
-    log_history, regressors = usable_history(data["history"]), calendar_regressors(data["X"])
-    _say(progress, f"{'seasonal arima':28s} started, order chosen by AIC in each of {len(data['folds'])} folds")
-
-    def factory():
-        model = SarimaxForecaster(log_history, regressors)
-        fitted.append(model)
-        _say(progress, f"{'seasonal arima':28s} fitting fold {len(fitted)}/{len(data['folds'])}, "
-                       f"{time.time() - started:5.0f} s")
-        return model
-
-    save_forecasts("seasonal arima", E.cross_validate(factory, data["X"], data["y"], data["folds"]))
-    results.append(save_summary({"model": "seasonal arima", "rank": 1, "seconds": round(time.time() - started, 1),
-                                 "order_by_fold": {i: [list(o) for o in m.order_] for i, m in enumerate(fitted, 1)}},
-                                budget))
     return results
+
+
+def weighted(name: str, params: dict, scheme: str, budget: int, threads: int, device: str = "cpu",
+             progress=None) -> dict:
+    """Refit a tuned model with rare day weights on each fold and save its validation forecasts."""
+    from lankagrid.models import evaluate as E
+    from lankagrid.models.candidates import SPECS, model_factory
+    from lankagrid.models.weighting import RareDayWeighting
+
+    data = load()
+    label, started = weighted_name(name, scheme), time.time()
+    _say(progress, f"{label:40s} started")
+    base = model_factory(name, params, data["X"], data["features"], data["cfg"].seed, threads, device)
+    save_forecasts(label, E.cross_validate(lambda: RareDayWeighting(base(), scheme), data["X"], data["y"],
+                                           data["folds"]))
+    return save_summary({"model": label, "rank": SPECS[name].rank, "base_model": name, "weighting": scheme,
+                         "base_params": params, "device": device, "seconds": round(time.time() - started, 1)},
+                        budget)
 
 
 def _collect(labels: dict, progress, results: dict, log: Callable[[str], None], started: float) -> None:
@@ -262,11 +272,11 @@ def _collect(labels: dict, progress, results: dict, log: Callable[[str], None], 
             result = job.result()
             for item in result if isinstance(result, list) else [result]:
                 results[item["model"]] = item
-                log(f"{item['model']:28s} finished after {time.time() - started:6.0f} s")
+                log(f"{item['model']:40s} finished after {time.time() - started:6.0f} s")
             last = time.time()
         if pending and time.time() - last >= HEARTBEAT_SECONDS:
             running = ", ".join(sorted(labels[job] for job in pending))
-            log(f"{'still running':28s} {running} ({(time.time() - started) / 60:.0f} min elapsed)")
+            log(f"{'still running':40s} {running} ({(time.time() - started) / 60:.0f} min elapsed)")
             last = time.time()
     for message in drain(progress):
         log(message)
@@ -292,31 +302,45 @@ def run_benchmark(trials: int = 40, workers: int = 6, threads: int = 1, models: 
     for folder in ("forecasts", "trials", "summaries"):
         (OUT / folder).mkdir(parents=True, exist_ok=True)
 
+    from lankagrid.models.weighting import SCHEMES
+
+    weighting_jobs = [(name, scheme) for name in names if SPECS[name].rank == 3 and name not in UNWEIGHTED
+                      for scheme in SCHEMES]
+    known = {*RULE_BASED, *names, *COMBINED, *(weighted_name(n, s) for n, s in weighting_jobs)}
     started = time.time()
-    results = completed(trials) if resume else {}
+    # Only models of the current candidate set are reused, so results of removed models are ignored.
+    results = {k: v for k, v in completed(trials).items() if k in known} if resume else {}
     for name in results:
-        log(f"{name:28s} loaded from a completed earlier run")
-    classical_names = [*RULE_BASED, "seasonal arima"]
+        log(f"{name:40s} loaded from a completed earlier run")
+    if not all(name in results for name in RULE_BASED):
+        for item in rule_based(trials):
+            results[item["model"]] = item
+            log(f"{item['model']:40s} finished after {time.time() - started:6.0f} s")
     # Fresh worker processes (spawn) on every platform: forking a notebook kernel is unsafe with CUDA libraries.
     # Workers send progress through a managed queue, because their own output does not reach a notebook cell.
     context = multiprocessing.get_context("spawn")
     with context.Manager() as manager, ProcessPoolExecutor(max_workers=workers, mp_context=context) as pool:
         progress = manager.Queue()
         labels = {}
-        if not all(name in results for name in classical_names):
-            # the seasonal ARIMA is long, so it starts first
-            labels[pool.submit(classical, trials, progress)] = "seasonal arima and rule based baselines"
         for name in names:
             if name not in results:
                 device = "cuda" if gpu and name in GPU_MODELS else "cpu"
                 labels[pool.submit(tune, name, trials, threads, device, progress)] = name
         _collect(labels, progress, results, log, started)
+        # Rare day weighting: each tuned model refitted with its tuned parameters under each scheme.
+        labels = {}
+        for name, scheme in weighting_jobs:
+            if weighted_name(name, scheme) not in results:
+                tuned = results[name]
+                job = pool.submit(weighted, name, tuned["params"], scheme, trials, threads,
+                                  tuned.get("device", "cpu"), progress)
+                labels[job] = weighted_name(name, scheme)
+        _collect(labels, progress, results, log, started)
     learned = {k: v for k, v in results.items() if "params" in v}
-    combined = ("average of complex models", "stacking of complex models")
-    if not all(name in results for name in combined):
+    if not all(name in results for name in COMBINED):
         for item in combinations(learned, threads=workers * threads, log=log):
             results[item["model"]] = save_summary(item, trials)
-            log(f"{item['model']:28s} finished after {time.time() - started:6.0f} s")
+            log(f"{item['model']:40s} finished after {time.time() - started:6.0f} s")
 
     data = load()
     info = {"protocol": {"trials_per_model": trials, "sampler": "TPE, 10 random start trials",
@@ -326,9 +350,10 @@ def run_benchmark(trials: int = 40, workers: int = 6, threads: int = 1, models: 
             "dataset_sha256": data["digest"], "cpu_threads": os.cpu_count(), "gpu": gpu_name() if gpu else None,
             "platform": sys.platform, "workers": workers,
             "threads_per_model": threads, "gpu_models": list(GPU_MODELS) if gpu else [], "total_seconds": round(time.time() - started, 1),
+            "rare_day_weighting": {"schemes": list(SCHEMES), "models": sorted({n for n, _ in weighting_jobs})},
             "versions": {"python": sys.version.split()[0],
                          **{p: metadata.version(p) for p in ("optuna", "scikit-learn", "xgboost", "lightgbm",
-                                                             "catboost", "statsmodels")}},
+                                                             "catboost")}},
             "models": results}
     (OUT / "benchmark.json").write_text(json.dumps(info, indent=1, default=str) + "\n")
     return info
@@ -339,6 +364,6 @@ def load_results() -> tuple[dict, "pd.DataFrame"]:
     import pandas as pd
 
     info = json.loads((OUT / "benchmark.json").read_text())
-    forecasts = pd.concat(pd.read_csv(p, parse_dates=["date"], index_col="date")
-                          for p in sorted((OUT / "forecasts").glob("*.csv")))
+    paths = [OUT / "forecasts" / f"{_slug(name)}.csv" for name in info["models"]]
+    forecasts = pd.concat(pd.read_csv(p, parse_dates=["date"], index_col="date") for p in paths)
     return info, forecasts
