@@ -27,6 +27,7 @@ COLUMNS = {
     "is_filled": ("True where generation_filled_mwh was filled", HISTORY),
     "status": ("ok or the first quality reason that applies, in the order of the flag columns", LABEL),
     "flag_supply_disruption": ("Blackout, rationing after a blackout, or cyclone day", LABEL),
+    "flag_demand_disruption": ("One off demand event, such as a nationwide curfew", LABEL),
     "flag_no_data": ("Core total is zero or blank", LABEL),
     "flag_implausible_value": ("A core plant value was removed as impossible", LABEL),
     "flag_incomplete_report": ("A coal or major hydro plant that reported within 7 days either side is blank",
@@ -62,6 +63,8 @@ COLUMNS = {
     "demand_event_id": ("Event id from sri_lanka_demand_events.csv", CONTEXT),
     "is_covid_lockdown": ("Island wide COVID 19 lockdown", CONTEXT),
     "is_fuel_crisis_restriction": ("2022 fuel crisis work from home and school closures", CONTEXT),
+    "is_curfew": ("Nationwide curfew (9 to 15 May 2022)", CONTEXT),
+    "is_demand_disruption": ("One off demand event day, removed from the target", CONTEXT),
 }
 
 

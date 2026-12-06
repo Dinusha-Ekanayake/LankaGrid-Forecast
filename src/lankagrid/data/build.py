@@ -17,7 +17,7 @@ import pandas as pd
 from lankagrid.data import calendar_lk, events, quality
 
 # Quality reasons in order of precedence: the first that applies becomes the day's status.
-REASONS = ["supply_disruption", "no_data", "implausible_value", "incomplete_report", "unexplained_anomaly"]
+REASONS = ["supply_disruption", "demand_disruption", "no_data", "implausible_value", "incomplete_report", "unexplained_anomaly"]
 # Days exempt from the anomaly rule because they are really low. The days before and after a holiday
 # and bridge days are not exempt: notebook 03 measured them at only 0 to 3 percent below normal.
 EXEMPT_CALENDAR = ["is_public_holiday", "is_avurudu_period", "is_vesak_period", "is_year_end_period"]
@@ -71,10 +71,22 @@ class BuildResult:
     log: list = field(default_factory=list)
 
 
-def screen_plant_values(raw: pd.DataFrame, cfg: PreprocessConfig) -> tuple[pd.DataFrame, int]:
-    """Drop exact duplicates and add the is_implausible column."""
+def screen_plant_values(raw: pd.DataFrame, cfg: PreprocessConfig,
+                        exclusions: pd.DataFrame | None = None) -> tuple[pd.DataFrame, int]:
+    """Drop exact duplicates and add the is_implausible column.
+
+    A value is implausible if the statistical rule flags it or if it is listed in the curated exclusions
+    (data/external/pucsl_value_exclusions.csv). Every listed exclusion must match exactly one value.
+    """
     deduped, n_dupes = quality.drop_exact_duplicates(raw)
     flags = quality.flag_implausible(deduped, cfg.implausible_history_factor, cfg.implausible_capacity_factor)
+    if exclusions is not None and not exclusions.empty:
+        keys = pd.MultiIndex.from_frame(deduped[["date", "plant_id"]])
+        listed = pd.MultiIndex.from_frame(exclusions[["date", "plant_id"]])
+        unmatched = listed.difference(keys)
+        if len(unmatched):
+            raise ValueError(f"exclusions that match no plant value: {list(unmatched)}")
+        flags = flags | keys.isin(listed)
     return deduped.assign(is_implausible=flags), n_dupes
 
 
@@ -127,6 +139,7 @@ def quality_flags(daily: pd.DataFrame, calendar: pd.DataFrame, event_flags: pd.D
     """One boolean column per reason. A day can have several reasons."""
     flags = pd.DataFrame({
         "flag_supply_disruption": event_flags["is_supply_disruption"],
+        "flag_demand_disruption": event_flags["is_demand_disruption"],
         "flag_no_data": daily["core_raw_mwh"] <= 0,
         "flag_implausible_value": daily["implausible_core_values"] > 0,
         "flag_incomplete_report": daily["firm_plants_missing"] > 0,
@@ -159,12 +172,12 @@ def funnel_row(step: str, rows: int, days: int, core_mwh: float, target_days: in
 
 
 def build_dataset(raw: pd.DataFrame, grid_events: pd.DataFrame, demand_events: pd.DataFrame,
-                  cfg: PreprocessConfig) -> BuildResult:
+                  cfg: PreprocessConfig, exclusions: pd.DataFrame | None = None) -> BuildResult:
     """Run every stage. raw is the daily plant table joined with the plant metadata."""
     core_types = [t for t, g in quality.SOURCE_GROUPS.items() if g in quality.CORE_GROUPS]
     core_sum = lambda d: d.loc[d["energy_type"].isin(core_types), "energy_mwh"].sum()  # noqa: E731
     funnel = [funnel_row("loaded", len(raw), raw["date"].nunique(), core_sum(raw))]
-    screened, n_dupes = screen_plant_values(raw, cfg)
+    screened, n_dupes = screen_plant_values(raw, cfg, exclusions)
     funnel.append(funnel_row("duplicates dropped", len(screened), screened["date"].nunique(), core_sum(screened)))
     kept = screened[~screened["is_implausible"]]
     funnel.append(funnel_row("implausible values excluded", len(kept), kept["date"].nunique(), core_sum(kept)))

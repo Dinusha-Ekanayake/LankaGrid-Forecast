@@ -4,17 +4,18 @@
     "2026-12-03"
   ],
   "rows": 4610,
-  "target_days": 4026,
+  "target_days": 4012,
   "status_counts": {
-    "ok": 4026,
-    "implausible_value": 275,
+    "ok": 4012,
+    "implausible_value": 276,
     "incomplete_report": 189,
     "no_data": 82,
-    "supply_disruption": 28,
-    "unexplained_anomaly": 10
+    "supply_disruption": 31,
+    "unexplained_anomaly": 10,
+    "demand_disruption": 10
   },
   "duplicates_removed": 0,
-  "implausible_values_removed": 321,
+  "implausible_values_removed": 323,
   "config": {
     "start_date": "2014-04-21",
     "last_day_min_share": 0.8,
@@ -42,24 +43,24 @@
     },
     {
       "step": "implausible values excluded",
-      "plant_rows": 184730,
+      "plant_rows": 184728,
       "days": 5086,
-      "core_TWh": 177.842,
+      "core_TWh": 177.832,
       "target_days": NaN
     },
     {
       "step": "date range applied",
-      "plant_rows": 171740,
+      "plant_rows": 171738,
       "days": 4610,
-      "core_TWh": 167.617,
+      "core_TWh": 167.607,
       "target_days": NaN
     },
     {
       "step": "bad days masked (target)",
-      "plant_rows": 171740,
+      "plant_rows": 171738,
       "days": 4610,
-      "core_TWh": 150.181,
-      "target_days": 4026.0
+      "core_TWh": 149.701,
+      "target_days": 4012.0
     }
   ],
   "validation": [
@@ -112,6 +113,10 @@
       "result": "PASS"
     },
     {
+      "check": "every one off demand event day masked",
+      "result": "PASS"
+    },
+    {
       "check": "every listed event falls in the date range",
       "result": "PASS"
     },
@@ -144,5 +149,5 @@
       "result": "PASS"
     }
   ],
-  "output_sha256": "1ef37e132934a6a48430937c4c541f41c31ba987b5ad1e28f15348a95d684593"
+  "output_sha256": "a237f6cd4c645c38895925f6c763b85388b00babfd2d2d420d4fbb06d882ffc6"
 }

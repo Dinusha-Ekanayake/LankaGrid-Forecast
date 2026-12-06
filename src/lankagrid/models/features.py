@@ -24,11 +24,12 @@ from lankagrid.models.config import FeatureConfig
 PUBLICATION_LAG = 2
 
 # Day level flags that can be decided from the day itself or earlier days.
-# flag_supply_disruption comes from a curated event list, but a blackout or load shedding is visible on the
-# day it happens. flag_implausible_value uses each plant's 90th percentile over all years. Notebook 04 shows
-# that a percentile from pre test years only gives exactly the same 321 flags, and that a past only
-# percentile wrongly rejects 7 values of a new wind farm, so the rule is kept as it is.
-PAST_FLAGS = ["flag_no_data", "flag_supply_disruption", "flag_implausible_value"]
+# flag_supply_disruption and flag_demand_disruption come from curated event lists, but a blackout or a curfew
+# is visible on the day it happens. flag_implausible_value uses each plant's 90th percentile over all years
+# plus a curated list of values shown to be wrong. Notebook 04 shows that a percentile from pre test years only
+# gives exactly the same 321 rule flags, and that a past only percentile wrongly rejects 7 values of a new wind
+# farm, so the rule is kept as it is.
+PAST_FLAGS = ["flag_no_data", "flag_supply_disruption", "flag_demand_disruption", "flag_implausible_value"]
 EVENT_EXEMPT = ["is_load_shedding", "is_covid_lockdown", "is_fuel_crisis_restriction"]
 CONTEXT = ["is_load_shedding", "is_covid_lockdown", "is_fuel_crisis_restriction"]
 HOLIDAY_TYPES = ["none", "avurudu_new_year", "avurudu_eve", "vesak", "day_after_vesak", "christmas",

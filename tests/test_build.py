@@ -92,6 +92,29 @@ def test_anomaly_rule_exempts_holidays_but_not_the_days_around_them():
     calendar.iloc[30, calendar.columns.get_loc("is_day_after_holiday")] = True
     calendar.iloc[40, calendar.columns.get_loc("is_public_holiday")] = True
     event_flags = pd.DataFrame(False, index=idx, columns=["is_supply_disruption", "is_load_shedding",
-                                                          "is_covid_lockdown", "is_fuel_crisis_restriction"])
+                                                          "is_demand_disruption", "is_covid_lockdown",
+                                                          "is_fuel_crisis_restriction"])
     flags = build.quality_flags(daily, calendar, event_flags, build.PreprocessConfig(start_date="2024-01-01"))
     assert flags["flag_unexplained_anomaly"].iloc[30] and not flags["flag_unexplained_anomaly"].iloc[40]
+
+
+def test_curated_exclusions_remove_listed_values_and_flag_the_day():
+    cfg = build.PreprocessConfig(start_date="2024-01-01")
+    exclusions = pd.DataFrame({"date": [pd.Timestamp("2024-02-20")], "plant_id": [1],
+                               "reason": ["combined report"], "evidence": ["test"]})
+    result = build.build_dataset(synthetic_raw(), one_event("E1", "2024-03-15", "2024-03-15", "blackout"),
+                                 one_event("D1", "2024-04-01", "2024-04-02", "curfew"), cfg, exclusions)
+    out = result.processed
+    day = pd.Timestamp("2024-02-20")
+    assert out.at[day, "status"] == "implausible_value" and out.at[day, "core_raw_mwh"] == 1500.0
+    assert out.loc["2024-04-01":"2024-04-02", "is_curfew"].all() and out["is_curfew"].sum() == 2
+    curfew = out.loc["2024-04-01":"2024-04-02"]
+    assert (curfew["status"] == "demand_disruption").all() and curfew["generation_mwh"].isna().all()
+    assert curfew["is_filled"].all()  # the history is filled from earlier weeks
+    assert len(result.removed_values) == 2
+
+
+def test_curated_exclusion_that_matches_nothing_is_an_error():
+    missing = pd.DataFrame({"date": [pd.Timestamp("2030-01-01")], "plant_id": [1], "reason": ["x"], "evidence": ["x"]})
+    with pytest.raises(ValueError):
+        build.screen_plant_values(synthetic_raw(), build.PreprocessConfig(start_date="2024-01-01"), missing)

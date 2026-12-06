@@ -21,7 +21,7 @@ def processed_frame(start="2023-01-01", days=500, seed=0):
     cal = calendar_lk.build_calendar(idx)
     df = pd.DataFrame({
         "generation_mwh": core, "generation_filled_mwh": core, "core_raw_mwh": core,
-        "flag_no_data": False, "flag_supply_disruption": False, "flag_implausible_value": False,
+        "flag_no_data": False, "flag_supply_disruption": False, "flag_demand_disruption": False, "flag_implausible_value": False,
         "firm_plants_missing_past": 0, "is_load_shedding": False, "is_covid_lockdown": False,
         "is_fuel_crisis_restriction": False,
     }, index=idx)

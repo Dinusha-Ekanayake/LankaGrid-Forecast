@@ -36,6 +36,26 @@ event can lower generation but never raise it. A value far above normal on these
 D04 (travel restrictions, 22 May to 24 June 2021) was added on 2026-12-05 after notebook 04 found unexplained
 drops of 20 to 30 percent in late May 2021. Sources: Newsfirst, Ada Derana and OSAC.
 
+D05 (nationwide curfew, 9 to 15 May 2022) was added on 2026-12-06 after the validation errors in notebook 04
+were traced to it. Sources: Ada Derana and Reuters (via The Star). A curfew is a one off event that lasts days
+and does not recur in a learnable form, so its event type `curfew` is treated like a blackout: the days get
+`flag_demand_disruption`, are removed from the target and are filled in the history from earlier weeks.
+
+D06 (Easter Sunday attacks and island-wide curfew, 21 to 23 April 2019) and E10 (Cyclone Ockhi, 30 November
+to 2 December 2017, island-wide power failures) were added on the same date so that every one off event found
+among the unexplained outliers of notebook 03 is treated by the same rule.
+
+## `pucsl_value_exclusions.csv`
+
+Plant values that the statistical rules cannot detect but that are shown to be wrong. Columns: `date`,
+`plant_id`, `plant_name`, `reported_mwh`, `reason`, `evidence`. Each listed value is treated as an implausible
+value: it is left out of the totals and its day gets `flag_implausible_value`. The build stops with an error if a
+listed value does not exist in the archive.
+
+| Date | Plants | Evidence |
+|---|---|---|
+| 2021-07-19 | KCCP (57), LVPS 3 (34) | A combined report: plants that report zero on every other day that week report output only on this day, and LVPS 3 exceeds its 24 hour maximum. Without the two values the national total matches the neighbouring days |
+
 ## `sri_lanka_elections.csv`
 
 National election days (presidential, parliamentary and island-wide local government). Election dates are

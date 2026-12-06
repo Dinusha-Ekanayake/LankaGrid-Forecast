@@ -25,7 +25,7 @@ PROCESSED = ROOT / "data" / "processed"
 log = logging.getLogger("build_dataset")
 
 
-def load_inputs() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+def load_inputs() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     integrity = raw_loader.verify_manifest(PUCSL)
     if not integrity["hash_ok"].all():
         raise RuntimeError(f"{(~integrity['hash_ok']).sum()} archived files do not match their hashes")
@@ -34,7 +34,8 @@ def load_inputs() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     if len(raw) != len(rows) or raw["energy_type"].isna().any():
         raise RuntimeError("plant metadata join changed the row count or left plants unmatched")
     return (raw, events.load_events(EXTERNAL / "sri_lanka_grid_events.csv"),
-            events.load_events(EXTERNAL / "sri_lanka_demand_events.csv"))
+            events.load_events(EXTERNAL / "sri_lanka_demand_events.csv"),
+            events.load_value_exclusions(EXTERNAL / "pucsl_value_exclusions.csv"))
 
 
 def write_outputs(result: build.BuildResult, table: pd.DataFrame, cfg: build.PreprocessConfig,
@@ -67,8 +68,8 @@ def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
     cfg = build.PreprocessConfig.from_json(args.config)
-    raw, grid_events, demand_events = load_inputs()
-    result = build.build_dataset(raw, grid_events, demand_events, cfg)
+    raw, grid_events, demand_events, exclusions = load_inputs()
+    result = build.build_dataset(raw, grid_events, demand_events, cfg, exclusions)
     table = dictionary.data_dictionary(result.processed)
     checks = validation.run_checks(result.processed, result.processed, table, result.events_matched,
                                    grid_events, cfg, PUCSL)

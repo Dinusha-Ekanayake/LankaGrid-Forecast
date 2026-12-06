@@ -145,6 +145,8 @@ def run_checks(saved: pd.DataFrame, processed: pd.DataFrame, dictionary: pd.Data
          f"{n_leak} leaks in 300 random ok days"),
         ("every supply disruption day masked", (saved.loc[saved["is_supply_disruption"], "status"]
                                                  == "supply_disruption").all(), ""),
+        ("every one off demand event day masked", saved.loc[saved["is_demand_disruption"], "generation_mwh"].isna().all(),
+         f"{int(saved['is_demand_disruption'].sum())} days"),
         ("every listed event falls in the date range", (matched["days_in_data"] > 0).all(),
          f"{len(matched)} events"),
         ("22 to 32 public holidays per full year", by_year["is_public_holiday"].sum().between(22, 32).all(), ""),
