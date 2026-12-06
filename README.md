@@ -6,7 +6,7 @@ CM3720 Machine Learning continuous assessment.
 | | Link |
 |---|---|
 | Deployed app | **TO ADD after deployment** |
-| Published dataset | **TO ADD after publishing** (data card: [docs/DATA_CARD.md](docs/DATA_CARD.md)) |
+| Published dataset | https://huggingface.co/datasets/Dinusha-Ekanayake/lankagrid-daily-generation (data card: [docs/DATA_CARD.md](docs/DATA_CARD.md)) |
 | Source code | https://github.com/Dinusha-Ekanayake/LankaGrid-Forecast |
 
 ## Problem
