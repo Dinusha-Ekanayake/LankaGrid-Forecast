@@ -291,8 +291,10 @@ def best_trials(name: str, count: int = TOP_TRIALS) -> list[dict]:
     if len(best) < count:
         raise RuntimeError(f"{name} has only {len(best)} complete trials, {count} are needed")
     columns = [c for c in best.columns if c.startswith("params_")]
+    # Records keep each column's own type. Iterating rows would turn integers into floats whenever every
+    # parameter is numeric, and scikit-learn rejects a float max_depth.
     return [{c.removeprefix("params_"): (v.item() if hasattr(v, "item") else v) for c, v in row.items()}
-            for _, row in best[columns].iterrows()]
+            for row in best[columns].to_dict("records")]
 
 
 def averaged(name: str, kind: str, params: dict, budget: int, threads: int, device: str = "cpu",

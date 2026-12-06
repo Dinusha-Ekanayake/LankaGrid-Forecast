@@ -116,3 +116,16 @@ def test_best_trials_reads_the_best_complete_trials_with_python_types(tmp_path, 
     assert type(best[0]["n_estimators"]) is int and best[0]["loss"] == "linear"
     with pytest.raises(RuntimeError):
         B.best_trials("toy model", count=7)
+
+
+def test_best_trials_keeps_integer_parameters_when_every_parameter_is_numeric(tmp_path, monkeypatch):
+    from lankagrid.models import benchmark as B
+
+    (tmp_path / "trials").mkdir()
+    pd.DataFrame({"number": range(3), "value": [1.3, 1.1, 1.2], "params_max_depth": [16, 12, 8],
+                  "params_max_features": [0.5, 0.7, 0.9],
+                  "state": ["COMPLETE"] * 3}).to_csv(tmp_path / "trials" / "forest.csv", index=False)
+    monkeypatch.setattr(B, "OUT", tmp_path)
+    best = B.best_trials("forest", count=2)
+    assert [b["max_depth"] for b in best] == [12, 8]
+    assert all(type(b["max_depth"]) is int and type(b["max_features"]) is float for b in best)
