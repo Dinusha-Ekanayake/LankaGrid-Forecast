@@ -57,6 +57,10 @@ def test_fetch_failure_produces_no_release(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="incomplete"):
         command.main()
     assert not (tmp_path / "stage" / "candidate" / "release.json").exists()
+    failure = json.loads((tmp_path / "stage" / "result.json").read_text())
+    assert failure["status"] == "failed"
+    assert failure["error_type"] == "RuntimeError"
+    assert "incomplete request" in failure["error"]
 
 
 def test_raw_only_revision_is_recorded(tmp_path, monkeypatch):
@@ -84,6 +88,11 @@ def test_raw_only_revision_is_recorded(tmp_path, monkeypatch):
     assert command.main() == 0
     result = json.loads((tmp_path / "stage" / "result.json").read_text())
     assert result["raw_changed"] and not result["release_changed"]
+    assert result["status"] == "validated"
+    assert "source_lag_days" in result and "newly_excluded_dates" in result
+    overlay_metadata = json.loads((tmp_path / "stage" / "candidate" / "raw" / "pucsl" / "overlay.json").read_text())
+    assert overlay_metadata["effective_raw_provenance_sha256"]
+    assert overlay_metadata["processed_release_id"]
 
 
 def test_generation_revision_creates_changed_candidate(tmp_path, monkeypatch):

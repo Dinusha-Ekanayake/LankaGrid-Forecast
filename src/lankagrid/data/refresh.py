@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
 import csv
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -196,8 +197,9 @@ def materialize_archive(baseline: Path, overlay: Path | None, refreshed: Path,
             writer.writerow(row)
 
 
-def write_overlay(effective: Path, months: set[tuple[int, int]], destination: Path) -> None:
-    """Retain effective daily shards for overridden months and the newest plant snapshot."""
+def write_overlay(effective: Path, months: set[tuple[int, int]], destination: Path,
+                  provenance: dict[str, str] | None = None, release_id: str | None = None) -> None:
+    """Retain corrections and tie raw-only changes to their processed snapshot."""
     if destination.exists() or destination.name != "pucsl":
         raise ValueError("Overlay destination must be a new directory named pucsl")
     snapshots = sorted((effective / raw_loader.PLANTS_DIR).glob("snapshot_*.json"))
@@ -223,3 +225,17 @@ def write_overlay(effective: Path, months: set[tuple[int, int]], destination: Pa
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(effective / rel, target)
             writer.writerow(row)
+
+    # A raw correction can be accepted even when CSV bytes do not change. Keep
+    # its provenance beside the overlay instead of minting a CSV release.
+    source_map = provenance or {}
+    canonical = json.dumps(source_map, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    persisted = {rel.as_posix(): sha256_hex((destination / rel).read_bytes()) for rel, _ in chosen}
+    persisted_json = json.dumps(persisted, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    metadata = {
+        "schema_version": 1,
+        "processed_release_id": release_id,
+        "effective_raw_provenance_sha256": hashlib.sha256(canonical.encode("utf-8")).hexdigest(),
+        "persisted_raw_sha256": hashlib.sha256(persisted_json.encode("utf-8")).hexdigest(),
+    }
+    (destination / "overlay.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")

@@ -12,6 +12,9 @@ on:
       end:
         description: Optional end date (YYYY-MM-DD)
         type: string
+      start:
+        description: Optional earlier backfill start date (YYYY-MM-DD)
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -34,6 +37,7 @@ jobs:
       - name: Build validated candidate
         env:
           REQUESTED_END: ${{ inputs.end }}
+          REQUESTED_START: ${{ inputs.start }}
         run: |
           set -euo pipefail
           args=(--stage-dir "$RUNNER_TEMP/pucsl-refresh")
@@ -41,9 +45,18 @@ jobs:
             [[ "$REQUESTED_END" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
             args+=(--end "$REQUESTED_END")
           fi
+          if [ -n "$REQUESTED_START" ]; then
+            [[ "$REQUESTED_START" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
+            args+=(--start "$REQUESTED_START")
+          fi
           python scripts/refresh_pucsl.py "${args[@]}"
-          echo "### Candidate result" >> "$GITHUB_STEP_SUMMARY"
-          cat "$RUNNER_TEMP/pucsl-refresh/result.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Report candidate diagnostics
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/pucsl-refresh/result.json" ]; then
+            echo "### Candidate result" >> "$GITHUB_STEP_SUMMARY"
+            cat "$RUNNER_TEMP/pucsl-refresh/result.json" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

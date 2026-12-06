@@ -150,6 +150,9 @@ def test_overlay_retains_prior_months_across_refreshes(tmp_path):
     materialize_archive(baseline, None, first, [(date(2024, 1, 1), date(2024, 1, 3))], effective)
     overlay = tmp_path / "overlay" / "pucsl"
     write_overlay(effective, {(2024, 1)}, overlay)
+    overlay_metadata = json.loads((overlay / "overlay.json").read_text())
+    assert overlay_metadata["effective_raw_provenance_sha256"]
+    assert overlay_metadata["persisted_raw_sha256"]
     second = tmp_path / "second" / "pucsl"
     archive(second, "2024-02-01_2024-02-02.json", [])
     result = tmp_path / "second-effective" / "pucsl"
