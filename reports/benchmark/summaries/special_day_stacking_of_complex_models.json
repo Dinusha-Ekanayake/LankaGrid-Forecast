@@ -1,0 +1,140 @@
+{
+ "model": "special day stacking of complex models",
+ "rank": 4,
+ "members": [
+  "adaboost",
+  "bagged trees",
+  "catboost",
+  "extra trees",
+  "gaussian process",
+  "lightgbm",
+  "random forest",
+  "svr",
+  "xgboost"
+ ],
+ "weights_by_fold": {
+  "1": {
+   "ordinary": {
+    "adaboost": 0.1159,
+    "bagged trees": 0.0,
+    "catboost": 0.2706,
+    "extra trees": 0.3122,
+    "gaussian process": 0.2244,
+    "lightgbm": 0.0,
+    "random forest": 0.0,
+    "svr": 0.0821,
+    "xgboost": 0.0
+   },
+   "special": {
+    "adaboost": 0.0,
+    "bagged trees": 0.2307,
+    "catboost": 0.2421,
+    "extra trees": 0.0,
+    "gaussian process": 0.337,
+    "lightgbm": 0.1869,
+    "random forest": 0.0,
+    "svr": 0.0,
+    "xgboost": 0.0
+   }
+  },
+  "2": {
+   "ordinary": {
+    "adaboost": 0.1384,
+    "bagged trees": 0.0,
+    "catboost": 0.065,
+    "extra trees": 0.115,
+    "gaussian process": 0.3584,
+    "lightgbm": 0.0,
+    "random forest": 0.0,
+    "svr": 0.3233,
+    "xgboost": 0.0
+   },
+   "special": {
+    "adaboost": 0.0,
+    "bagged trees": 0.0,
+    "catboost": 0.2775,
+    "extra trees": 0.0,
+    "gaussian process": 0.0587,
+    "lightgbm": 0.219,
+    "random forest": 0.0589,
+    "svr": 0.3699,
+    "xgboost": 0.0
+   }
+  },
+  "3": {
+   "ordinary": {
+    "adaboost": 0.0438,
+    "bagged trees": 0.0,
+    "catboost": 0.0871,
+    "extra trees": 0.3567,
+    "gaussian process": 0.0,
+    "lightgbm": 0.0,
+    "random forest": 0.0,
+    "svr": 0.5105,
+    "xgboost": 0.0
+   },
+   "special": {
+    "adaboost": 0.0,
+    "bagged trees": 0.1607,
+    "catboost": 0.1921,
+    "extra trees": 0.0,
+    "gaussian process": 0.3386,
+    "lightgbm": 0.3084,
+    "random forest": 0.0,
+    "svr": 0.0,
+    "xgboost": 0.0
+   }
+  },
+  "4": {
+   "ordinary": {
+    "adaboost": 0.0,
+    "bagged trees": 0.0,
+    "catboost": 0.0,
+    "extra trees": 0.4376,
+    "gaussian process": 0.0484,
+    "lightgbm": 0.0,
+    "random forest": 0.0,
+    "svr": 0.5099,
+    "xgboost": 0.0
+   },
+   "special": {
+    "adaboost": 0.0,
+    "bagged trees": 0.0263,
+    "catboost": 0.0,
+    "extra trees": 0.0907,
+    "gaussian process": 0.0421,
+    "lightgbm": 0.4258,
+    "random forest": 0.0,
+    "svr": 0.3477,
+    "xgboost": 0.0658
+   }
+  },
+  "5": {
+   "ordinary": {
+    "adaboost": 0.0,
+    "bagged trees": 0.0,
+    "catboost": 0.0,
+    "extra trees": 0.4254,
+    "gaussian process": 0.1924,
+    "lightgbm": 0.0299,
+    "random forest": 0.0,
+    "svr": 0.3488,
+    "xgboost": 0.0
+   },
+   "special": {
+    "adaboost": 0.0,
+    "bagged trees": 0.0,
+    "catboost": 0.0,
+    "extra trees": 0.0,
+    "gaussian process": 0.0749,
+    "lightgbm": 0.2275,
+    "random forest": 0.0497,
+    "svr": 0.4015,
+    "xgboost": 0.245
+   }
+  }
+ },
+ "seconds": 5.2,
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}

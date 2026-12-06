@@ -1,0 +1,20 @@
+{
+ "model": "bagged trees",
+ "rank": 3,
+ "trials": 40,
+ "pruned": 0,
+ "best_trial": 34,
+ "cv_mae": 1.485786821995012,
+ "params": {
+  "n_estimators": 600,
+  "max_depth": 19,
+  "min_samples_leaf": 1,
+  "max_samples": 0.9743884244103996,
+  "max_features": 0.9867929058317221
+ },
+ "seconds": 2244.8,
+ "sampler": "TPESampler",
+ "device": "cpu",
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}

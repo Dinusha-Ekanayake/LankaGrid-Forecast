@@ -1,0 +1,37 @@
+{
+ "model": "svr (best 5 trials)",
+ "rank": 3,
+ "base_model": "svr",
+ "averaging": "trials",
+ "trial_params": [
+  {
+   "C": 57.19292537046365,
+   "epsilon": 0.005345302931640514,
+   "gamma": 0.0007388884752809869
+  },
+  {
+   "C": 5.804364168620425,
+   "epsilon": 0.0093953747017878,
+   "gamma": 0.0025263156865376
+  },
+  {
+   "C": 14.390104549007685,
+   "epsilon": 0.0042406805738473,
+   "gamma": 0.0012138515814622
+  },
+  {
+   "C": 15.598643197521564,
+   "epsilon": 0.0027465512433793,
+   "gamma": 0.0010345640814294
+  },
+  {
+   "C": 64.27502213662575,
+   "epsilon": 0.0014810511819351,
+   "gamma": 0.0003716354120065
+  }
+ ],
+ "device": "cpu",
+ "seconds": 20.6,
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}

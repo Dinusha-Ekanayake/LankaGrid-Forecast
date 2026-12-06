@@ -1,0 +1,57 @@
+{
+ "model": "xgboost (best 5 trials)",
+ "rank": 3,
+ "base_model": "xgboost",
+ "averaging": "trials",
+ "trial_params": [
+  {
+   "n_estimators": 2000,
+   "learning_rate": 0.005815140869777687,
+   "max_depth": 4,
+   "min_child_weight": 2.688978250530958,
+   "subsample": 0.6546332555730423,
+   "colsample_bytree": 0.9653548708986697,
+   "reg_lambda": 0.14764251408512458
+  },
+  {
+   "colsample_bytree": 0.9100768591473182,
+   "learning_rate": 0.0061234901457668,
+   "max_depth": 5,
+   "min_child_weight": 1.0511492300215677,
+   "n_estimators": 1500,
+   "reg_lambda": 0.9302706721073652,
+   "subsample": 0.5946457120632193
+  },
+  {
+   "colsample_bytree": 0.928500551987682,
+   "learning_rate": 0.0064540574142331,
+   "max_depth": 5,
+   "min_child_weight": 1.5058923508876263,
+   "n_estimators": 1700,
+   "reg_lambda": 0.4800598706330531,
+   "subsample": 0.6211101805036685
+  },
+  {
+   "colsample_bytree": 0.8957415461671767,
+   "learning_rate": 0.0050331990999606,
+   "max_depth": 5,
+   "min_child_weight": 2.312662003625259,
+   "n_estimators": 1700,
+   "reg_lambda": 0.2277266051500828,
+   "subsample": 0.6575804990641259
+  },
+  {
+   "colsample_bytree": 0.8548147771529402,
+   "learning_rate": 0.0052329717772319,
+   "max_depth": 5,
+   "min_child_weight": 1.4134878944075806,
+   "n_estimators": 1700,
+   "reg_lambda": 0.2297702904097908,
+   "subsample": 0.6314550531504404
+  }
+ ],
+ "device": "cpu",
+ "seconds": 128.6,
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}

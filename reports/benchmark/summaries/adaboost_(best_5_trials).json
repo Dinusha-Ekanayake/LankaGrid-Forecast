@@ -1,0 +1,42 @@
+{
+ "model": "adaboost (best 5 trials)",
+ "rank": 3,
+ "base_model": "adaboost",
+ "averaging": "trials",
+ "trial_params": [
+  {
+   "n_estimators": 100,
+   "learning_rate": 0.0787732754705927,
+   "max_depth": 6,
+   "loss": "linear"
+  },
+  {
+   "learning_rate": 0.0542558706410023,
+   "loss": "linear",
+   "max_depth": 6,
+   "n_estimators": 150
+  },
+  {
+   "learning_rate": 0.0707085975743899,
+   "loss": "linear",
+   "max_depth": 6,
+   "n_estimators": 100
+  },
+  {
+   "learning_rate": 0.047863730551736,
+   "loss": "linear",
+   "max_depth": 6,
+   "n_estimators": 200
+  },
+  {
+   "learning_rate": 0.0622472774083003,
+   "loss": "linear",
+   "max_depth": 6,
+   "n_estimators": 300
+  }
+ ],
+ "device": "cpu",
+ "seconds": 92.9,
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}

@@ -1,0 +1,17 @@
+{
+ "model": "bagged trees (square root weights)",
+ "rank": 3,
+ "base_model": "bagged trees",
+ "weighting": "square root",
+ "base_params": {
+  "n_estimators": 600,
+  "max_depth": 19,
+  "min_samples_leaf": 1,
+  "max_samples": 0.9743884244103996,
+  "max_features": 0.9867929058317221
+ },
+ "device": "cpu",
+ "seconds": 104.6,
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}

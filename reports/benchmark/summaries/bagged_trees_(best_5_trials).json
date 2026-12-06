@@ -1,0 +1,47 @@
+{
+ "model": "bagged trees (best 5 trials)",
+ "rank": 3,
+ "base_model": "bagged trees",
+ "averaging": "trials",
+ "trial_params": [
+  {
+   "n_estimators": 600,
+   "max_depth": 19,
+   "min_samples_leaf": 1,
+   "max_samples": 0.9743884244103996,
+   "max_features": 0.9867929058317221
+  },
+  {
+   "max_depth": 22,
+   "max_features": 0.9788902038409928,
+   "max_samples": 0.9468103092853868,
+   "min_samples_leaf": 1,
+   "n_estimators": 800
+  },
+  {
+   "max_depth": 22,
+   "max_features": 0.9628937774500438,
+   "max_samples": 0.938495411930369,
+   "min_samples_leaf": 1,
+   "n_estimators": 700
+  },
+  {
+   "max_depth": 23,
+   "max_features": 0.9778508126985718,
+   "max_samples": 0.8488411057657784,
+   "min_samples_leaf": 1,
+   "n_estimators": 700
+  },
+  {
+   "max_depth": 19,
+   "max_features": 0.9705013366732512,
+   "max_samples": 0.9794086160771348,
+   "min_samples_leaf": 1,
+   "n_estimators": 800
+  }
+ ],
+ "device": "cpu",
+ "seconds": 612.7,
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}

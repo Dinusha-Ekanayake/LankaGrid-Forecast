@@ -27,7 +27,7 @@ directly useful to grid operators and policy makers.
 |---|---|---|---|
 | 2.1 | Local Sri Lankan dataset | PUCSL official API (government regulator) | **Done** |
 | 2.2 | Publish dataset with a data card | Hugging Face Datasets (+ link in README/report) | To do |
-| 2.3 | Complex model, justified and tuned, compared with a baseline | One benchmark of all models (linear, single tree, bagging, boosting, kernel, Gaussian process, stacking); Optuna; final model chosen among the complex models by a fixed rule | Done: stacking of complex models selected. Test year evaluation next |
+| 2.3 | Complex model, justified and tuned, compared with a baseline | One benchmark of all models (linear, single tree, bagging, boosting, kernel, Gaussian process, stacking); Optuna; final model chosen among the complex models by a fixed rule | Done: greedy selection of complex models selected. Test year evaluation next |
 | 2.4 | App: user inputs → prediction | Streamlit | To do |
 | 2.5 | **Public deployment (pass/fail)** | Streamlit Community Cloud (backup: Hugging Face Spaces) | To do |
 | 2.6 | Public GitHub repo, requirements.txt, README, regular commits | github.com/Dinusha-Ekanayake/LankaGrid-Forecast | In progress |
@@ -106,15 +106,20 @@ results in `reports/benchmark/`).
   `min_rank=3`. Rule based forecasts, ridge and the single decision tree are baselines only. No neural networks
   and no statistical time series models (the seasonal ARIMA was removed).
 - Runs on Google Colab: tuning on 24 CPU cores (31.2 minutes), rare day weighted variants on 2 cores
-  (3.0 minutes). Both runs are recorded in `benchmark.json`.
-- Validation MAE: stacking of complex models 1.368 GWh (selected), equal weight average 1.370, SVR 1.405,
-  XGBoost 1.407, ridge baseline 1.427, weekday mean baseline 2.425. Stacking is significantly better than every
-  single model (SVR p = 0.043) and the ridge baseline (p = 0.004).
+  (3.0 minutes), then bagged trees, seed bagging, the mean of the best five trials and five combinations on
+  2 cores (an interrupted run and a resumed run of 20.4 minutes). All runs are recorded in `benchmark.json`.
+- Ensembles tested: bagging, boosting, seed bagging, mean of the best trials, equal and inverse error weighted
+  averages, stacking, special day (feature weighted) stacking and greedy ensemble selection. Only combining
+  different models helped.
+- Validation MAE: greedy selection of complex models 1.364 GWh (selected), stacking 1.371, equal weight average
+  1.377, SVR with its best five trials 1.402, SVR 1.405, XGBoost 1.407, ridge baseline 1.427, weekday mean
+  baseline 2.425. Greedy selection is significantly better than every single model (closest p = 0.045) and the
+  ridge baseline (p = 0.003), and equal to stacking within noise (p = 0.317).
 - Imbalance: special days are 11.7 percent of development days (notebook 03, section 14). Rare day weighting
   lowered special day errors for some models but raised ordinary day and overall errors for most, so the
   selected model is trained without weights.
 
-**Stage 4 (next): test year evaluation of the stacking model.** Refit on all development data, evaluate once on
+**Stage 4 (next): test year evaluation of the selected model.** Refit on all development data, evaluate once on
 the locked test year (2025-12-04 to 2026-12-03), prediction intervals with their coverage checked, segment
 errors.
 

@@ -1,0 +1,47 @@
+{
+ "model": "catboost (best 5 trials)",
+ "rank": 3,
+ "base_model": "catboost",
+ "averaging": "trials",
+ "trial_params": [
+  {
+   "iterations": 1400,
+   "learning_rate": 0.019001220530315728,
+   "depth": 4,
+   "l2_leaf_reg": 1.0041212217022335,
+   "bagging_temperature": 0.04320084954098097
+  },
+  {
+   "bagging_temperature": 0.1548464075807855,
+   "depth": 5.0,
+   "iterations": 1200.0,
+   "l2_leaf_reg": 2.576287549879665,
+   "learning_rate": 0.025589810388523
+  },
+  {
+   "bagging_temperature": 0.3472171514971879,
+   "depth": 5.0,
+   "iterations": 1500.0,
+   "l2_leaf_reg": 8.684968125359628,
+   "learning_rate": 0.0229054462577387
+  },
+  {
+   "bagging_temperature": 0.3810946684879415,
+   "depth": 5.0,
+   "iterations": 1400.0,
+   "l2_leaf_reg": 7.601630452338224,
+   "learning_rate": 0.0226487013068359
+  },
+  {
+   "bagging_temperature": 0.0950207624345294,
+   "depth": 5.0,
+   "iterations": 1500.0,
+   "l2_leaf_reg": 1.9229789514257567,
+   "learning_rate": 0.0206248591726482
+  }
+ ],
+ "device": "cpu",
+ "seconds": 90.6,
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}

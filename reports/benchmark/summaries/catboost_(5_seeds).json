@@ -1,0 +1,24 @@
+{
+ "model": "catboost (5 seeds)",
+ "rank": 3,
+ "base_model": "catboost",
+ "averaging": "seeds",
+ "base_params": {
+  "iterations": 1400,
+  "learning_rate": 0.019001220530315728,
+  "depth": 4,
+  "l2_leaf_reg": 1.0041212217022335,
+  "bagging_temperature": 0.04320084954098097
+ },
+ "seeds": [
+  42,
+  43,
+  44,
+  45,
+  46
+ ],
+ "device": "cpu",
+ "seconds": 85.3,
+ "trial_budget": 40,
+ "protocol": "tpe-10-start, median pruning after fold 2, gpu boosting"
+}
