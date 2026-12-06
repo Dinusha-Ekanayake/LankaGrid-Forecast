@@ -424,10 +424,12 @@ def run_benchmark(trials: int = 40, workers: int = 6, threads: int = 1, models: 
         _collect(labels, progress, results, log, started)
     learned = {k: v for k, v in results.items() if "params" in v}
     members = {k for k, v in learned.items() if SPECS[k].rank == 3}
+    recomputed = set()
     # Combinations are recomputed when one is missing or when the set of tuned complex models has changed.
     if not all(name in results and set(results[name].get("members", [])) == members for name in COMBINED):
         for item in combinations(learned, threads=workers * threads, log=log):
             results[item["model"]] = save_summary(item, trials)
+            recomputed.add(item["model"])
             log(f"{item['model']:40s} finished after {time.time() - started:6.0f} s")
 
     data = load()
@@ -450,9 +452,13 @@ def run_benchmark(trials: int = 40, workers: int = 6, threads: int = 1, models: 
     # Keep a record of every run, since a resumed run only trains the models that were missing.
     path = OUT / "benchmark.json"
     runs = json.loads(path.read_text()).get("runs", []) if path.exists() else []
-    trained = [n for n in results if n not in previous]
-    info["runs"] = runs + [{"cpu_threads": info["cpu_threads"], "gpu": info["gpu"], "platform": info["platform"],
-                            "workers": workers, "seconds": info["total_seconds"], "models_trained": trained}]
+    trained = [n for n in results if n not in previous or n in recomputed]
+    # A run that only loads finished results trains nothing, so it adds no record.
+    info["runs"] = runs + ([{"cpu_threads": info["cpu_threads"], "gpu": info["gpu"], "platform": info["platform"],
+                             "workers": workers, "seconds": info["total_seconds"], "models_trained": trained}]
+                           if trained else [])
+    if info["runs"]:
+        info["total_seconds"] = info["runs"][-1]["seconds"]  # the duration of the last run that trained models
     path.write_text(json.dumps(info, indent=1, default=str) + "\n")
     return info
 
