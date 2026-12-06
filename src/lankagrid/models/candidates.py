@@ -23,6 +23,7 @@ from lankagrid.models.baselines import TransformedTargetModel
 from lankagrid.models.preprocess import TargetTransform, linear_preprocessor, tree_preprocessor
 
 Params = dict[str, Any]
+GPU_MODELS = ("xgboost", "catboost")  # libraries with a CUDA implementation in the installed builds
 GP_KERNELS = ("rbf", "matern_1.5", "matern_2.5", "rational_quadratic")
 
 
@@ -33,7 +34,7 @@ class ModelSpec:
     name: str
     rank: int
     space: Callable[[Any], Params]                 # optuna trial -> parameters
-    build: Callable[[Params, Any, int, int], Any]  # (parameters, feature frame, seed, threads) -> estimator
+    build: Callable[[Params, Any, int, int, str], Any]  # (parameters, features, seed, threads, device) -> estimator
     grid: dict[str, list] | None = None            # set when the space is small and enumerated exhaustively
 
 
@@ -63,21 +64,21 @@ def _forest_space(trial) -> Params:
 SPECS: dict[str, ModelSpec] = {s.name: s for s in [
     ModelSpec("ridge", 1,
               lambda t: {"alpha": t.suggest_float("alpha", 1e-3, 1e3, log=True)},
-              lambda p, X, seed, threads: _linear(X, Ridge(**p))),
+              lambda p, X, seed, threads, device: _linear(X, Ridge(**p))),
     ModelSpec("decision tree", 2,
               lambda t: {"max_depth": t.suggest_int("max_depth", 3, 14),
                          "min_samples_leaf": t.suggest_int("min_samples_leaf", 2, 100, log=True)},
-              lambda p, X, seed, threads: _tree(X, DecisionTreeRegressor(**p, random_state=seed))),
+              lambda p, X, seed, threads, device: _tree(X, DecisionTreeRegressor(**p, random_state=seed))),
     ModelSpec("random forest", 3, _forest_space,
-              lambda p, X, seed, threads: _tree(X, RandomForestRegressor(**p, n_jobs=threads, random_state=seed))),
+              lambda p, X, seed, threads, device: _tree(X, RandomForestRegressor(**p, n_jobs=threads, random_state=seed))),
     ModelSpec("extra trees", 3, _forest_space,
-              lambda p, X, seed, threads: _tree(X, ExtraTreesRegressor(**p, n_jobs=threads, random_state=seed))),
+              lambda p, X, seed, threads, device: _tree(X, ExtraTreesRegressor(**p, n_jobs=threads, random_state=seed))),
     ModelSpec("adaboost", 3,
               lambda t: {"n_estimators": t.suggest_int("n_estimators", 50, 500, step=50),
                          "learning_rate": t.suggest_float("learning_rate", 0.01, 1.0, log=True),
                          "max_depth": t.suggest_int("max_depth", 2, 6),
                          "loss": t.suggest_categorical("loss", ["linear", "square", "exponential"])},
-              lambda p, X, seed, threads: make_pipeline(
+              lambda p, X, seed, threads, device: make_pipeline(
                   tree_preprocessor(X), SimpleImputer(strategy="median", add_indicator=True),
                   AdaBoostRegressor(DecisionTreeRegressor(max_depth=p["max_depth"]), n_estimators=p["n_estimators"],
                                     learning_rate=p["learning_rate"], loss=p["loss"], random_state=seed))),
@@ -89,7 +90,7 @@ SPECS: dict[str, ModelSpec] = {s.name: s for s in [
                          "subsample": t.suggest_float("subsample", 0.5, 1.0),
                          "colsample_bytree": t.suggest_float("colsample_bytree", 0.4, 1.0),
                          "reg_lambda": t.suggest_float("reg_lambda", 1e-3, 10.0, log=True)},
-              lambda p, X, seed, threads: _tree(X, _xgb(p, seed, threads))),
+              lambda p, X, seed, threads, device: _tree(X, _xgb(p, seed, threads, device))),
     ModelSpec("lightgbm", 3,
               lambda t: {"n_estimators": t.suggest_int("n_estimators", 200, 2000, step=100),
                          "learning_rate": t.suggest_float("learning_rate", 0.005, 0.2, log=True),
@@ -98,30 +99,30 @@ SPECS: dict[str, ModelSpec] = {s.name: s for s in [
                          "subsample": t.suggest_float("subsample", 0.5, 1.0),
                          "colsample_bytree": t.suggest_float("colsample_bytree", 0.4, 1.0),
                          "reg_lambda": t.suggest_float("reg_lambda", 1e-3, 10.0, log=True)},
-              lambda p, X, seed, threads: _tree(X, _lgbm(p, seed, threads))),
+              lambda p, X, seed, threads, device: _tree(X, _lgbm(p, seed, threads))),
     ModelSpec("catboost", 3,
               lambda t: {"iterations": t.suggest_int("iterations", 200, 2000, step=100),
                          "learning_rate": t.suggest_float("learning_rate", 0.005, 0.2, log=True),
                          "depth": t.suggest_int("depth", 3, 8),
                          "l2_leaf_reg": t.suggest_float("l2_leaf_reg", 1.0, 30.0, log=True),
                          "bagging_temperature": t.suggest_float("bagging_temperature", 0.0, 1.0)},
-              lambda p, X, seed, threads: _tree(X, _catboost(p, seed, threads))),
+              lambda p, X, seed, threads, device: _tree(X, _catboost(p, seed, threads, device))),
     ModelSpec("svr", 3,
               lambda t: {"C": t.suggest_float("C", 1e-2, 1e2, log=True),
                          "epsilon": t.suggest_float("epsilon", 1e-3, 1e-1, log=True),
                          "gamma": t.suggest_float("gamma", 1e-4, 1.0, log=True)},
-              lambda p, X, seed, threads: _linear(X, SVR(kernel="rbf", **p))),
+              lambda p, X, seed, threads, device: _linear(X, SVR(kernel="rbf", **p))),
     ModelSpec("gaussian process", 3,
               lambda t: {"kernel": t.suggest_categorical("kernel", list(GP_KERNELS))},
-              lambda p, X, seed, threads: _linear(X, GaussianProcessRegressor(
+              lambda p, X, seed, threads, device: _linear(X, GaussianProcessRegressor(
                   _gp_kernel(p["kernel"]), normalize_y=True, random_state=seed)),
               grid={"kernel": list(GP_KERNELS)}),
 ]}
 
 
-def _xgb(p: Params, seed: int, threads: int):
+def _xgb(p: Params, seed: int, threads: int, device: str):
     from xgboost import XGBRegressor
-    return XGBRegressor(**p, n_jobs=threads, random_state=seed, tree_method="hist")
+    return XGBRegressor(**p, n_jobs=threads, random_state=seed, tree_method="hist", device=device)
 
 
 def _lgbm(p: Params, seed: int, threads: int):
@@ -129,13 +130,20 @@ def _lgbm(p: Params, seed: int, threads: int):
     return LGBMRegressor(**p, subsample_freq=1, n_jobs=threads, random_state=seed, verbose=-1)
 
 
-def _catboost(p: Params, seed: int, threads: int):
+def _catboost(p: Params, seed: int, threads: int, device: str):
     from catboost import CatBoostRegressor
-    return CatBoostRegressor(**p, thread_count=threads, random_seed=seed, verbose=0, allow_writing_files=False)
+    return CatBoostRegressor(**p, thread_count=threads, random_seed=seed, verbose=0, allow_writing_files=False,
+                             task_type="GPU" if device == "cuda" else "CPU")
 
 
-def model_factory(name: str, params: Params, X, columns: list[str], seed: int, threads: int = 1):
-    """A zero argument factory of the named model on the ratio target, as evaluate.cross_validate expects."""
+def model_factory(name: str, params: Params, X, columns: list[str], seed: int, threads: int = 1,
+                  device: str = "cpu"):
+    """A zero argument factory of the named model on the ratio target, as evaluate.cross_validate expects.
+
+    device is "cuda" to train a model of GPU_MODELS on the GPU. Other models ignore it.
+    """
+    if device not in ("cpu", "cuda"):
+        raise ValueError(f"device must be 'cpu' or 'cuda', got {device!r}")
     spec = SPECS[name]
-    return lambda: TransformedTargetModel(spec.build(params, X[columns], seed, threads), TargetTransform("ratio"),
-                                          columns)
+    return lambda: TransformedTargetModel(spec.build(params, X[columns], seed, threads, device),
+                                          TargetTransform("ratio"), columns)

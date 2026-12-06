@@ -30,7 +30,7 @@ OUT = ROOT / "reports" / "benchmark"
 COST_ORDER = ("gaussian process", "adaboost", "random forest", "catboost", "extra trees", "lightgbm", "xgboost",
               "svr", "decision tree", "ridge")
 # Identifies the tuning protocol. A saved result is reused only when it was produced under the same protocol.
-PROTOCOL = "tpe-10-start, median pruning after fold 2"
+PROTOCOL = "tpe-10-start, median pruning after fold 2, gpu boosting"
 RULE_BASED = {"weekly naive": "lag_7", "weekday mean": "same_weekday_mean", "weekday median": "same_weekday_median"}
 
 
@@ -85,7 +85,7 @@ def completed(budget: int) -> dict:
     return done
 
 
-def tune(name: str, trials: int, threads: int) -> dict:
+def tune(name: str, trials: int, threads: int, device: str = "cpu") -> dict:
     """Run one Optuna study for one model, then refit its best parameters and save the forecasts.
 
     Each trial is scored fold by fold. After the second fold a trial whose running mean MAE is worse than the
@@ -110,12 +110,12 @@ def tune(name: str, trials: int, threads: int) -> dict:
     pruner = optuna.pruners.MedianPruner(n_startup_trials=10, n_warmup_steps=1)
 
     def run(params):
-        factory = model_factory(name, params, data["X"], data["features"], seed, threads)
+        factory = model_factory(name, params, data["X"], data["features"], seed, threads, device)
         return E.cross_validate(factory, data["X"], data["y"], data["folds"])
 
     def objective(trial):
         params = spec.space(trial)
-        factory = model_factory(name, params, data["X"], data["features"], seed, threads)
+        factory = model_factory(name, params, data["X"], data["features"], seed, threads, device)
         scores = []
         for i, fold in enumerate(data["folds"], start=1):
             preds = E.cross_validate(factory, data["X"], data["y"], [fold])
@@ -137,18 +137,19 @@ def tune(name: str, trials: int, threads: int) -> dict:
     return save_summary({"model": name, "rank": spec.rank, "trials": len(study.trials), "pruned": pruned,
                          "best_trial": best.number,
                          "cv_mae": best.value, "params": best.params, "seconds": round(time.time() - started, 1),
-                         "sampler": type(sampler).__name__}, trials)
+                         "sampler": type(sampler).__name__, "device": device}, trials)
 
 
 def combinations(tuned: dict, threads: int) -> list[dict]:
-    """Equal weight average and stacking of the tuned single complex models."""
+    """Equal weight average and stacking of the tuned single complex models, each on the device it was tuned on."""
     from lankagrid.models import evaluate as E
     from lankagrid.models.candidates import SPECS, model_factory
     from lankagrid.models.ensemble import ModelCombination
 
     data = load()
     seed = data["cfg"].seed
-    members = {name: model_factory(name, info["params"], data["X"], data["features"], seed, threads)
+    members = {name: model_factory(name, info["params"], data["X"], data["features"], seed, threads,
+                                   info.get("device", "cpu"))
                for name, info in tuned.items() if SPECS[name].rank == 3}
     results = []
     for method, label in (("average", "average of complex models"), ("stacking", "stacking of complex models")):
@@ -192,16 +193,16 @@ def classical(budget: int) -> list[dict]:
     return results
 
 
-def run_benchmark(trials: int = 40, workers: int = 6, threads: int = 2, models: list[str] | None = None,
-                  log: Callable[[str], None] | None = None, resume: bool = True) -> dict:
+def run_benchmark(trials: int = 40, workers: int = 6, threads: int = 1, models: list[str] | None = None,
+                  log: Callable[[str], None] | None = None, resume: bool = True, gpu: bool = True) -> dict:
     """Tune every model in parallel, then the combinations. Saves forecasts, trials and benchmark.json.
 
     With resume, models already finished under the same trial budget (for example before an interruption)
     are loaded from reports/benchmark/summaries instead of being tuned again, and the log says so.
-    workers x threads sets the CPU load. The default (12 of the threads of a 20 thread laptop CPU) leaves
-    thermal headroom for a long run.
+    workers x threads sets the CPU load. The default (6 of the 20 threads of the laptop CPU, with XGBoost and
+    CatBoost trained on the GPU when gpu is set) keeps a long run within the laptop's thermal limits.
     """
-    from lankagrid.models.candidates import SPECS
+    from lankagrid.models.candidates import GPU_MODELS, SPECS
 
     log = log or (lambda message: print(message, flush=True))
     names = sorted(models or list(SPECS), key=lambda n: COST_ORDER.index(n) if n in COST_ORDER else len(COST_ORDER))
@@ -221,7 +222,8 @@ def run_benchmark(trials: int = 40, workers: int = 6, threads: int = 2, models: 
         jobs = []
         if not all(name in results for name in classical_names):
             jobs.append(pool.submit(classical, trials))  # the seasonal ARIMA is long, so it starts first
-        jobs += [pool.submit(tune, name, trials, threads) for name in names if name not in results]
+        jobs += [pool.submit(tune, name, trials, threads, "cuda" if gpu and name in GPU_MODELS else "cpu")
+                 for name in names if name not in results]
         for job in as_completed(jobs):
             result = job.result()
             for item in result if isinstance(result, list) else [result]:
@@ -240,7 +242,7 @@ def run_benchmark(trials: int = 40, workers: int = 6, threads: int = 2, models: 
                          "objective": "mean validation MAE over the folds (GWh)", "seed": data["cfg"].seed,
                          "folds": len(data["folds"]), "target": "ratio", "features": data["features"]},
             "dataset_sha256": data["digest"], "cpu_threads": os.cpu_count(), "workers": workers,
-            "threads_per_model": threads, "total_seconds": round(time.time() - started, 1),
+            "threads_per_model": threads, "gpu_models": list(GPU_MODELS) if gpu else [], "total_seconds": round(time.time() - started, 1),
             "versions": {"python": sys.version.split()[0],
                          **{p: metadata.version(p) for p in ("optuna", "scikit-learn", "xgboost", "lightgbm",
                                                              "catboost", "statsmodels")}},

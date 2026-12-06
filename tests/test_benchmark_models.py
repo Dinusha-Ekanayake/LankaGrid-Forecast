@@ -111,3 +111,10 @@ def test_sarimax_forecast_ignores_data_after_t_minus_two():
     corrupted.loc[day - pd.Timedelta(days=1):] += 5.0
     model.log_history = corrupted
     assert model.predict(X.loc[[day]])[0] == pytest.approx(before, rel=1e-9)
+
+
+def test_model_factory_rejects_unknown_devices_and_lists_gpu_models():
+    X, _ = frame(days=60)
+    with pytest.raises(ValueError):
+        C.model_factory("xgboost", {}, X, ["lag_7"], seed=0, device="tpu")
+    assert set(C.GPU_MODELS) <= set(C.SPECS)
