@@ -381,115 +381,191 @@
     "name": "Greedy selection of complex models",
     "key": "greedy selection of complex models",
     "rank": 4,
-    "mae": 1.364
+    "mae": 1.364,
+    "rmse": 1.778,
+    "mape": 3.62,
+    "r2": 0.813,
+    "skill": 0.437
    },
    {
     "name": "Stacking of complex models",
     "key": "stacking of complex models",
     "rank": 4,
-    "mae": 1.371
+    "mae": 1.371,
+    "rmse": 1.775,
+    "mape": 3.62,
+    "r2": 0.814,
+    "skill": 0.435
    },
    {
     "name": "Average of complex models",
     "key": "average of complex models",
     "rank": 4,
-    "mae": 1.377
+    "mae": 1.377,
+    "rmse": 1.806,
+    "mape": 3.65,
+    "r2": 0.808,
+    "skill": 0.432
    },
    {
     "name": "Weighted average of complex models",
     "key": "weighted average of complex models",
     "rank": 4,
-    "mae": 1.377
+    "mae": 1.377,
+    "rmse": 1.806,
+    "mape": 3.65,
+    "r2": 0.808,
+    "skill": 0.432
    },
    {
     "name": "Special day stacking of complex models",
     "key": "special day stacking of complex models",
     "rank": 4,
-    "mae": 1.38
+    "mae": 1.38,
+    "rmse": 1.793,
+    "mape": 3.65,
+    "r2": 0.81,
+    "skill": 0.431
    },
    {
     "name": "SVR",
     "key": "svr",
     "rank": 3,
-    "mae": 1.405
+    "mae": 1.405,
+    "rmse": 1.817,
+    "mape": 3.73,
+    "r2": 0.804,
+    "skill": 0.421
    },
    {
     "name": "XGBoost",
     "key": "xgboost",
     "rank": 3,
-    "mae": 1.407
+    "mae": 1.407,
+    "rmse": 1.84,
+    "mape": 3.72,
+    "r2": 0.8,
+    "skill": 0.42
    },
    {
     "name": "LightGBM",
     "key": "lightgbm",
     "rank": 3,
-    "mae": 1.413
+    "mae": 1.413,
+    "rmse": 1.864,
+    "mape": 3.74,
+    "r2": 0.795,
+    "skill": 0.417
    },
    {
     "name": "CatBoost",
     "key": "catboost",
     "rank": 3,
-    "mae": 1.419
+    "mae": 1.419,
+    "rmse": 1.851,
+    "mape": 3.75,
+    "r2": 0.798,
+    "skill": 0.415
    },
    {
     "name": "Ridge",
     "key": "ridge",
     "rank": 1,
-    "mae": 1.427
+    "mae": 1.427,
+    "rmse": 1.87,
+    "mape": 3.8,
+    "r2": 0.793,
+    "skill": 0.412
    },
    {
     "name": "Extra trees",
     "key": "extra trees",
     "rank": 3,
-    "mae": 1.434
+    "mae": 1.434,
+    "rmse": 1.898,
+    "mape": 3.81,
+    "r2": 0.788,
+    "skill": 0.409
    },
    {
     "name": "Gaussian process",
     "key": "gaussian process",
     "rank": 3,
-    "mae": 1.435
+    "mae": 1.435,
+    "rmse": 1.84,
+    "mape": 3.79,
+    "r2": 0.799,
+    "skill": 0.408
    },
    {
     "name": "Random forest",
     "key": "random forest",
     "rank": 3,
-    "mae": 1.479
+    "mae": 1.479,
+    "rmse": 1.954,
+    "mape": 3.93,
+    "r2": 0.776,
+    "skill": 0.39
    },
    {
     "name": "Bagged trees",
     "key": "bagged trees",
     "rank": 3,
-    "mae": 1.486
+    "mae": 1.486,
+    "rmse": 1.965,
+    "mape": 3.95,
+    "r2": 0.773,
+    "skill": 0.387
    },
    {
     "name": "AdaBoost",
     "key": "adaboost",
     "rank": 3,
-    "mae": 1.569
+    "mae": 1.569,
+    "rmse": 2.077,
+    "mape": 4.17,
+    "r2": 0.747,
+    "skill": 0.353
    },
    {
     "name": "Decision tree",
     "key": "decision tree",
     "rank": 2,
-    "mae": 1.716
+    "mae": 1.716,
+    "rmse": 2.311,
+    "mape": 4.57,
+    "r2": 0.687,
+    "skill": 0.292
    },
    {
     "name": "Weekday median",
     "key": "weekday median",
     "rank": 0,
-    "mae": 2.399
+    "mae": 2.399,
+    "rmse": 3.371,
+    "mape": 6.5,
+    "r2": 0.33,
+    "skill": 0.011
    },
    {
     "name": "Weekday mean",
     "key": "weekday mean",
     "rank": 0,
-    "mae": 2.425
+    "mae": 2.425,
+    "rmse": 3.348,
+    "mape": 6.53,
+    "r2": 0.339,
+    "skill": 0.0
    },
    {
     "name": "Weekly naive",
     "key": "weekly naive",
     "rank": 0,
-    "mae": 2.619
+    "mae": 2.619,
+    "rmse": 3.816,
+    "mape": 7.04,
+    "r2": 0.139,
+    "skill": -0.08
    }
   ],
   "selected": "greedy selection of complex models",

@@ -17,6 +17,7 @@ import pandas as pd  # noqa: E402
 
 from lankagrid.models import benchmark as B  # noqa: E402
 from lankagrid.models import evaluate as E  # noqa: E402
+from lankagrid.models.comparison import comparison_table  # noqa: E402
 from lankagrid.models.preprocess import recent_level  # noqa: E402
 
 OUT = ROOT / "presentation" / "deck_data.json"
@@ -63,8 +64,11 @@ def leaderboard(data: dict) -> dict:
     fold_table = E.fold_mae_table(results, E.fold_scales(data["y"], data["folds"]))
     ranks = {name: info["models"][name]["rank"] for name in fold_table.index}
     selected = E.select_model(fold_table, "weekday mean", ranks, min_rank=3)
-    rows = sorted(({"name": pretty(n), "key": n, "rank": ranks[n], "mae": round(float(fold_table.loc[n].mean()), 3)}
-                   for n in fold_table.index), key=lambda r: r["mae"])
+    table = comparison_table(forecasts, ranks)
+    table.to_csv(ROOT / "models" / "model_comparison.csv", index=False)
+    rows = [{"name": pretty(r["model"]), "key": r["model"], "rank": int(r["rank"]), "mae": float(r["MAE"]),
+             "rmse": float(r["RMSE"]), "mape": float(r["MAPE"]), "r2": float(r["R2"]), "skill": float(r["skill"])}
+            for r in table.to_dict("records")]
     return {"rows": rows, "selected": selected, "final": final_model(info, forecasts, selected), "hours": round(info.get("total_seconds", 0) / 3600, 1),
             "cpu_threads": info.get("cpu_threads")}
 

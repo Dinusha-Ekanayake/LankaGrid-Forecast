@@ -154,62 +154,63 @@ const errorShare = (best.mae / ds.mean_gwh) * 100;
     + "This is why the features describe the recent level, the same weekday in past weeks and the holiday calendar.");
 }
 
-// 5. Method
+// 5. Training procedure
 {
-  const s = content("One protocol for every model");
-  const steps = [
-    [`${D.features} features`, "Recent level, same weekday, last year, season, holidays, elections"],
-    [`${D.folds} expanding folds`, "Validation years 2021 to 2025, never shuffled"],
-    ["Optuna tuning", "40 trials per model, early stopping of weak trials"],
-    ["Selection rule", "Lowest error among complex models, simpler wins within one standard error"],
-    ["Locked test year", "Dec 2025 to Dec 2026, evaluated once"],
-  ];
-  const w = 1.62, gap = 0.215;
-  steps.forEach(([head, body], i) => {
-    const x = 0.5 + i * (w + gap);
-    card(s, x, 1.35, w, 2.55, `step ${i + 1} card`);
-    numberedCircle(s, i + 1, x + 0.15, 1.5, `step ${i + 1}`);
-    s.addText(head, { x: x + 0.15, y: 2.05, w: w - 0.3, h: 0.6, fontSize: 15, bold: true, color: C.text2, margin: 0,
-                      valign: "top", isTextBox: true, objectName: `step ${i + 1} head` });
-    s.addText(body, { x: x + 0.15, y: 2.65, w: w - 0.3, h: 1.15, fontSize: 12, color: C.text1, margin: 0,
-                      valign: "top", isTextBox: true, objectName: `step ${i + 1} body` });
-    if (i < steps.length - 1) {
-      s.addShape(pres.shapes.RIGHT_TRIANGLE, { x: x + w + 0.05, y: 2.5, w: 0.12, h: 0.24, rotate: 0,
-        fill: { color: C.accent3 }, line: { color: C.accent3 }, flipV: false, objectName: `arrow ${i + 1}` });
-    }
+  const s = content("Training procedure");
+  // Expanding window folds, drawn to scale: years 2014.3 to 2026.9 over 4.9 inches
+  const x0 = 0.5, scale = 4.9 / 12.6, at = (year) => x0 + (year - 2014.3) * scale;
+  s.addText("Five expanding folds, then a locked test year", { x: 0.5, y: 0.95, w: 5.2, h: 0.3, fontSize: 14, bold: true,
+    color: C.text2, margin: 0, isTextBox: true, objectName: "folds title" });
+  const val = [[2021, 2022], [2022, 2023], [2023, 2024], [2024, 2025], [2025, 2025.9]];
+  val.forEach(([from, to], i) => {
+    const y = 1.45 + i * 0.5;
+    s.addText(`Fold ${i + 1}`, { x: 0.5, y, w: 0.6, h: 0.32, fontSize: 11, color: C.text1, margin: 0, valign: "middle", isTextBox: true, objectName: `fold ${i + 1} label` });
+    s.addShape(pres.shapes.RECTANGLE, { x: at(2014.3) + 0.65, y, w: (at(from) - at(2014.3)) * 0.88, h: 0.32, fill: { color: C.accent2 }, line: { color: C.accent2 }, objectName: `fold ${i + 1} train` });
+    s.addShape(pres.shapes.RECTANGLE, { x: at(2014.3) + 0.65 + (at(from) - at(2014.3)) * 0.88, y, w: (to - from) * scale * 0.88, h: 0.32, fill: { color: C.accent1 }, line: { color: C.accent1 }, objectName: `fold ${i + 1} validation` });
   });
-  s.addText("Same folds, features, target and trial budget for all models. Classical machine learning only: no neural networks, no ARIMA.",
-    { x: 0.5, y: 4.25, w: 9.0, h: 0.6, fontSize: 14, color: C.text1, margin: 0, isTextBox: true, objectName: "protocol note" });
-  s.addNotes("About 35 seconds. Every model gets the same features, the same five time ordered folds and the same "
-    + "tuning budget. The model is chosen by a fixed rule written before the results, and the last year of data is "
-    + "locked away and used exactly once for the final test.");
+  s.addText("Locked test year", { x: 0.5, y: 3.95, w: 1.2, h: 0.32, fontSize: 11, color: C.text1, margin: 0, valign: "middle", isTextBox: true, objectName: "test label" });
+  s.addShape(pres.shapes.RECTANGLE, { x: 4.57, y: 3.95, w: 0.7, h: 0.32, fill: { color: C.accent4 }, line: { color: C.accent4 }, objectName: "test block" });
+  [[C.accent2, "Training days"], [C.accent1, "Validation year"], [C.accent4, "Test year, used once"]].forEach(([col, label], i) => {
+    s.addShape(pres.shapes.OVAL, { x: 0.5 + i * 1.75, y: 4.62, w: 0.16, h: 0.16, fill: { color: col }, line: { color: col }, objectName: `key ${i + 1} dot` });
+    s.addText(label, { x: 0.75 + i * 1.75, y: 4.55, w: 1.5, h: 0.3, fontSize: 11, color: C.text1, margin: 0, isTextBox: true, objectName: `key ${i + 1} label` });
+  });
+  const steps = [
+    ["Target and inputs", "Generation as a ratio to the recent level, converted back to GWh. 24 selected inputs, all known two days ahead."],
+    ["Tuning", "Optuna TPE, 40 trials per model. Each trial is scored by the mean error over the five folds, weak trials are stopped early."],
+    ["Models", "9 complex models tuned and 5 combinations of them. Ridge, one tree and rule based forecasts are baselines only."],
+    ["Selection", "Lowest validation error among complex models. A simpler model wins within one standard error."],
+  ];
+  steps.forEach(([head, body], i) => {
+    const y = 1.0 + i * 1.0;
+    numberedCircle(s, i + 1, 5.9, y, `step ${i + 1}`);
+    s.addText(head, { x: 6.45, y: y - 0.03, w: 3.05, h: 0.3, fontSize: 14, bold: true, color: C.text2, margin: 0, isTextBox: true, objectName: `step ${i + 1} head` });
+    s.addText(body, { x: 6.45, y: y + 0.27, w: 3.05, h: 0.7, fontSize: 11, color: C.text1, margin: 0, valign: "top", isTextBox: true, objectName: `step ${i + 1} body` });
+  });
+  s.addNotes("About 40 seconds. Models are scored on five expanding time ordered folds, validation years 2021 to 2025, so a model never "
+    + "sees the future. Each of nine complex models gets 40 Optuna trials, scored by the mean error over the five folds. Combinations "
+    + "are built from the tuned models. A fixed rule picks the final model, and the last year of data is locked and used once.");
 }
 
-// 6. Model comparison
+// 6. Model comparison table
 {
-  const s = content(`Model comparison: ${rows.length} candidates`);
-  const colour = (r) => (r.key === D.selected ? HEX.amber : r.rank >= 4 ? HEX.teal : r.rank === 3 ? "486581" : HEX.grey);
-  s.addChart(pres.charts.BAR, [{ name: "MAE", labels: rows.map((r) => r.name.replace(" of complex models", "")),
-    values: rows.map((r) => r.mae) }], {
-    x: 0.3, y: 0.95, w: 6.3, h: 4.2, barDir: "bar", ...chartText(), catAxisOrientation: "maxMin",
-    chartColors: rows.map(colour), showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.00",
-    dataLabelColor: HEX.muted, valAxisHidden: true, valGridLine: { style: "none" }, barGapWidthPct: 40,
-    catAxisLabelFontSize: 10, dataLabelFontSize: 10, objectName: "leaderboard chart" });
-  const legend = [[HEX.amber, "Selected model"], [HEX.teal, "Combinations of complex models"],
-                  ["486581", "Tuned complex models"], [HEX.grey, "Baselines"]];
-  legend.forEach(([col, label], i) => {
-    s.addShape(pres.shapes.OVAL, { x: 6.85, y: 1.1 + i * 0.32, w: 0.16, h: 0.16, fill: { color: col },
-                                    line: { color: col }, objectName: `legend ${i + 1} dot` });
-    s.addText(label, { x: 7.1, y: 1.03 + i * 0.32, w: 2.4, h: 0.3, fontSize: 11, color: C.text1, margin: 0,
-                       isTextBox: true, objectName: `legend ${i + 1} label` });
+  const s = content("Model comparison on the five validation years");
+  const hidden = ["weekly naive", "weekday median", "bagged trees", "adaboost", "random forest"];
+  const shown = rows.filter((r) => !hidden.includes(r.key));
+  const kind = (r) => (r.rank >= 4 ? "Combination" : r.rank === 3 ? "Complex" : "Baseline");
+  const head = ["Model", "Type", "MAE", "RMSE", "MAPE %", "R2", "Skill"].map((t, i) => ({ text: t, options: { bold: true, color: "FFFFFF", fill: { color: HEX.navy }, align: i < 2 ? "left" : "right" } }));
+  const body = shown.map((r) => {
+    const hit = r.key === D.selected;
+    const o = (align) => ({ align, bold: hit, fill: { color: hit ? "FCEFC7" : "FFFFFF" }, color: HEX.navy });
+    return [{ text: r.name.replace(" of complex models", ""), options: o("left") }, { text: kind(r), options: o("left") },
+      { text: fmt(r.mae), options: o("right") }, { text: fmt(r.rmse), options: o("right") }, { text: fmt(r.mape, 1), options: o("right") },
+      { text: fmt(r.r2), options: o("right") }, { text: `${Math.round(r.skill * 100)}%`, options: o("right") }];
   });
-  card(s, 6.8, 2.5, 2.7, 2.45, "result card");
-  stat(s, `${fmt(best.mae)} GWh`, `mean absolute error of ${best.name.toLowerCase()}`, 7.0, 2.6, 2.4, false, "selected mae");
-  stat(s, `${Math.round((1 - best.mae / ref.mae) * 100)}% lower`, `error than the weekday mean baseline (${fmt(ref.mae)} GWh)`,
-       7.0, 3.7, 2.4, false, "improvement");
-  s.addNotes(`About 40 seconds. Lower is better. All ${rows.length} candidates were tuned and scored on the same five `
-    + `validation years. The combinations of complex models come out on top, and the selection rule picks ${best.name.toLowerCase()} `
-    + `at ${fmt(best.mae)} GWh, ${Math.round((1 - best.mae / ref.mae) * 100)}% below the weekday mean baseline. `
+  s.addTable([head, ...body], { x: 0.5, y: 0.95, w: 9.0, colW: [3.3, 1.5, 0.85, 0.85, 0.9, 0.8, 0.8], rowH: 0.25, fontSize: 11,
+    fontFace: "Calibri", border: { type: "solid", pt: 0.5, color: HEX.grid }, valign: "middle", margin: [0, 0.08, 0, 0.08], objectName: "model table" });
+  s.addText("MAE and RMSE in GWh, mean of five validation years. Skill: error reduction against the weekday mean. Five more models in notebook 05.",
+    { x: 0.5, y: 4.78, w: 9.0, h: 0.25, fontSize: 10, color: HEX.muted, margin: 0, isTextBox: true, objectName: "table note" });
+  s.addNotes(`About 40 seconds. Lower error is better. The combinations of complex models lead, and the selection rule picks ${best.name.toLowerCase()} `
+    + `at ${fmt(best.mae)} GWh MAE, ${Math.round((1 - best.mae / ref.mae) * 100)}% below the weekday mean baseline. A single decision tree, one of the baselines, is clearly worse. `
     + "Paired Diebold Mariano tests with a Holm correction are in notebook 05.");
 }
 
