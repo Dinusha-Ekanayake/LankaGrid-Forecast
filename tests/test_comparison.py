@@ -33,3 +33,27 @@ def test_a_frozen_combination_predicts_like_the_fitted_one():
     model = ModelCombination({"one": lambda: Scaled(1.0), "two": lambda: Scaled(2.0)}, "stacking").fit(X, y)
     frozen = freeze(model)
     assert np.allclose(frozen.predict(X), model.predict(X))
+
+
+def test_freezing_drops_members_without_weight_and_keeps_the_forecasts():
+    import numpy as np
+
+    from lankagrid.models.ensemble import ModelCombination, freeze
+
+    class Scaled:
+        def __init__(self, k):
+            self.k = k
+
+        def fit(self, X, y):
+            return self
+
+        def predict(self, X):
+            return X["a"].to_numpy() * self.k
+
+    index = pd.date_range("2020-01-01", periods=80)
+    X = pd.DataFrame({"a": np.arange(80.0)}, index=index)
+    y = pd.Series(np.arange(80.0) * 1.5, index=index)
+    model = ModelCombination({"one": lambda: Scaled(1.0), "two": lambda: Scaled(2.0)}, "stacking").fit(X, y)
+    model.weights_ = pd.Series({"one": 0.25, "two": 0.0})
+    frozen = freeze(model)
+    assert list(frozen.fitted) == ["one"] and np.allclose(frozen.predict(X), model.predict(X))

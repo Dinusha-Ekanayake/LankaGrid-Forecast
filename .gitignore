@@ -24,3 +24,6 @@ catboost_info/
 
 # presentation build tools
 presentation/node_modules/
+
+# the deployed model lives in models/, not in the results folder
+reports/test/model.joblib

@@ -186,7 +186,17 @@ class FrozenCombination:
 
 
 def freeze(combination: ModelCombination) -> FrozenCombination:
-    """The fitted combination without its member factories."""
+    """The fitted combination without its member factories and without members whose weight is exactly zero.
+
+    A member with no weight does not change any forecast, so dropping it keeps the predictions identical.
+    """
     if not combination.fitted_:
         raise RuntimeError("fit must be called before freeze")
-    return FrozenCombination(dict(combination.fitted_), combination.weights_.copy())
+    return drop_unused(FrozenCombination(dict(combination.fitted_), combination.weights_.copy()))
+
+
+def drop_unused(frozen: FrozenCombination) -> FrozenCombination:
+    weights = frozen.weights
+    used = (weights != 0).any(axis=1) if isinstance(weights, pd.DataFrame) else (weights != 0)
+    names = [name for name in frozen.fitted if used[name]]
+    return FrozenCombination({name: frozen.fitted[name] for name in names}, weights.loc[names].copy())

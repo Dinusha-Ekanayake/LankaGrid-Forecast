@@ -276,7 +276,7 @@ const errorShare = (best.mae / ds.mean_gwh) * 100;
       x: 0.4, y: 2.1, w: 4.6, h: 2.95, holeSize: 55, chartColors: [HEX.teal, HEX.amber, "486581", HEX.grey, "829AB1", "BCCCDC", "D9E2EC"],
       showLegend: true, legendPos: "r", legendFontSize: 10, legendFontFace: "+mn-lt", legendColor: HEX.muted,
       showPercent: false, showValue: false, showLabel: false, dataLabelColor: "FFFFFF", dataLabelFontSize: 10, dataLabelFontFace: "+mn-lt",
-      showTitle: true, title: "Mean weight of each model", titleFontSize: 12, titleColor: HEX.navy,
+      showTitle: true, title: "Mean weight over the five validation folds", titleFontSize: 12, titleColor: HEX.navy,
       titleFontFace: "+mn-lt", objectName: "weights chart" });
   }
   const cards = test
@@ -306,7 +306,7 @@ const errorShare = (best.mae / ds.mean_gwh) * 100;
   if (ex) {
     s.addChart(pres.charts.BAR, [{ name: "MAE rise", labels: ex.importance.labels, values: ex.importance.gwh }], {
       x: 0.3, y: 0.95, w: 5.6, h: 4.2, barDir: "bar", ...chartText(), catAxisOrientation: "maxMin", showTitle: true,
-      title: "Rise in test error when a feature group is shuffled (GWh)", chartColors: ex.importance.gwh.map(() => HEX.teal),
+      title: "Rise in test error when a feature group is shuffled (GWh)", catAxisLabelPos: "low", chartColors: ex.importance.gwh.map(() => HEX.teal),
       showValue: true, dataLabelPosition: "outEnd", dataLabelFormatCode: "0.00", dataLabelColor: HEX.muted,
       valAxisHidden: true, valGridLine: { style: "none" }, objectName: "importance chart" });
     card(s, 6.2, 1.05, 3.3, 3.9, "example card");

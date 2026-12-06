@@ -1,0 +1,33 @@
+{
+ "importance": {
+  "labels": [
+   "Day of the week",
+   "Holidays and New Year",
+   "Recent level (last 2 to 28 days)",
+   "Same weekday in recent weeks",
+   "Season of the year",
+   "Unusual days in the lags",
+   "Election day",
+   "Same day last year"
+  ],
+  "gwh": [
+   1.36,
+   0.656,
+   0.656,
+   0.205,
+   0.054,
+   0.045,
+   0.0,
+   -0.004
+  ]
+ },
+ "example": {
+  "date": "2026-04-14",
+  "forecast": 32.90995112346724,
+  "lines": [
+   "Holidays and New Year lowered the forecast by 13.54 GWh.",
+   "Same weekday in recent weeks lowered the forecast by 3.67 GWh.",
+   "Recent level (last 2 to 28 days) lowered the forecast by 2.07 GWh."
+  ]
+ }
+}
