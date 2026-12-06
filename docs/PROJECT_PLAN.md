@@ -27,7 +27,7 @@ directly useful to grid operators and policy makers.
 |---|---|---|---|
 | 2.1 | Local Sri Lankan dataset | PUCSL official API (government regulator) | **Done** |
 | 2.2 | Publish dataset with a data card | Hugging Face Datasets (+ link in README/report) | To do |
-| 2.3 | Complex model, justified and tuned, compared with a baseline | LightGBM / CatBoost + stacking; Optuna; vs seasonal-naive and Ridge | To do |
+| 2.3 | Complex model, justified and tuned, compared with a baseline | One benchmark of complex models (bagging, boosting, kernel, Gaussian process, stacking); Optuna; vs rule, linear and single tree baselines | In progress |
 | 2.4 | App: user inputs → prediction | Streamlit | To do |
 | 2.5 | **Public deployment (pass/fail)** | Streamlit Community Cloud (backup: Hugging Face Spaces) | To do |
 | 2.6 | Public GitHub repo, requirements.txt, README, regular commits | github.com/Dinusha-Ekanayake/LankaGrid-Forecast | In progress |
@@ -87,24 +87,30 @@ Done. See `docs/DATA_PROVENANCE.md`, `docs/data_acquisition_log.md` and `reports
 ### Phase 4: Modelling and tuning (~3 h)
 
 **Stage 2 done (notebook 04, sections 4 to 7):**
-- Target: ratio to the recent level (`roll_mean_28`). Better than raw GWh in every fold for a tree, and for
-  ridge once the history features in GWh are removed.
-- Features: 31 scale free features (`features.scale_free_features`). History in GWh removed after a two round
-  group ablation.
-- `evaluate.py` (metrics, MASE, leaderboard, selection rule, Diebold Mariano, block bootstrap), `preprocess.py`,
-  `baselines.py`, with tests.
-- CV results: weekday mean baseline MAE 2.434 GWh. Ridge on the ratio target MAE 1.465 GWh (MAPE 3.91%),
-  better in every fold, p < 0.001. This ridge is the benchmark for the complex models.
-- Open for review: add the 9 to 15 May 2022 curfew to the demand event list, and check 19 July 2021.
+- Data: one off demand events (curfews, May 2022 and April 2019) and Cyclone Ockhi excluded from the target.
+  Curated plant value exclusions (`data/external/pucsl_value_exclusions.csv`, 19 July 2021). A zero plant
+  output is a valid value (maintenance or economic shutdown), not a missing report.
+- Target: ratio to the recent level (`roll_mean_28`). Better than raw GWh in every fold for a tree.
+- Feature selection (`models/selection.py`): quality, drift (PSI), redundancy (Spearman, VIF), relevance
+  (mutual information), embedded (Lasso with the one SE rule, permutation importance on an inner holdout) and
+  stability (4 of 5 folds), all within fold training rows, then group backward elimination as confirmation.
+  24 of 43 features kept.
+- `evaluate.py` (metrics, MASE, leaderboard, selection rule with complexity classes, Diebold Mariano, block
+  bootstrap), `preprocess.py`, `baselines.py`, with tests.
+- CV results: weekday mean MAE 2.425 GWh. Strongest baseline: ridge on the ratio target, MAE 1.461 GWh
+  (MAPE 3.89%), better in every fold, p < 0.001.
 
-- **Split:** chronological. Train → validation via `TimeSeriesSplit` (expanding window); the **last 12 months
-  are the final test set**, touched once.
-- **Baselines:** (a) seasonal naive (same weekday last week), (b) Ridge regression on the same features.
-- **Main models:** LightGBM, CatBoost, XGBoost → a **stacking ensemble** (Ridge meta-learner on out-of-fold
-  predictions). Justification: non-linear interactions (holiday × weekday, temperature × season), robustness to
-  masked values, and strong results on tabular data.
-- **Tuning:** Optuna (about 50–100 trials per model) on time-series cross-validation MAE; save the study and the
-  best parameters.
+**Stage 3 (next): one benchmark of all models under one protocol.**
+- **Split:** chronological. Five expanding folds (validation years 2021 to 2025); the **last 12 months are the
+  final test set**, evaluated once with the selected model.
+- **Baselines (ranks 0 to 2):** weekly naive, weekday mean (reference), seasonal ARIMA with holiday
+  regressors, ridge, single decision tree.
+- **Candidates (ranks 3 and 4):** random forest, extra trees, AdaBoost, XGBoost, LightGBM, CatBoost, support
+  vector regression (RBF kernel), Gaussian process regression, weighted averaging and stacking (ridge
+  meta-learner on out-of-fold predictions). Classical machine learning only.
+- **Protocol:** same folds, features, target and metrics for every model; Optuna with an equal trial budget per
+  model, tuned within the training days of each fold; one leaderboard; Diebold Mariano tests against the
+  strongest baseline; selection by `evaluate.select_model(..., min_rank=3)`.
 - **Uncertainty:** LightGBM quantile models (P10/P90) or split-conformal intervals.
 - **Metrics:** MAE, RMSE, MAPE, R² on the test year, compared with the baselines; error by month and for holidays;
   SHAP for explanation.
