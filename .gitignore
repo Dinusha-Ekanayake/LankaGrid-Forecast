@@ -21,3 +21,6 @@ Assignment_Doc/
 # Local code graph (rebuilt by graphify)
 graphify-out/
 catboost_info/
+
+# presentation build tools
+presentation/node_modules/
