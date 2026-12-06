@@ -22,10 +22,11 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from importlib import metadata
 from itertools import product
 from pathlib import Path
+from queue import Empty
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "reports" / "benchmark"
@@ -35,6 +36,40 @@ COST_ORDER = ("gaussian process", "adaboost", "random forest", "catboost", "extr
 # Identifies the tuning protocol. A saved result is reused only when it was produced under the same protocol.
 PROTOCOL = "tpe-10-start, median pruning after fold 2, gpu boosting"
 RULE_BASED = {"weekly naive": "lag_7", "weekday mean": "same_weekday_mean", "weekday median": "same_weekday_median"}
+REPORT_EVERY = 5        # trials between progress messages of one study
+HEARTBEAT_SECONDS = 120  # longest silence before the log lists the models still running
+POLL_SECONDS = 2
+
+
+def _say(progress, message: str) -> None:
+    """Send a progress message from a worker process to the main process, if a queue was given."""
+    if progress is not None:
+        progress.put(message)
+
+
+def progress_callback(name: str, n_trials: int, progress, started: float, every: int = REPORT_EVERY):
+    """An Optuna callback that reports the trial count and the best mean MAE so far every few trials."""
+    import optuna
+
+    def report(study, trial) -> None:
+        done = len(study.trials)
+        if done % every and done != n_trials:
+            return
+        complete = [t for t in study.trials if t.state == optuna.trial.TrialState.COMPLETE]
+        best = f"best MAE {min(t.value for t in complete):.3f} GWh" if complete else "no complete trial yet"
+        _say(progress, f"{name:28s} trial {done:3d}/{n_trials}, {best}, {time.time() - started:5.0f} s")
+
+    return report
+
+
+def drain(progress) -> list[str]:
+    """All messages waiting in the progress queue, without blocking."""
+    messages = []
+    while True:
+        try:
+            messages.append(progress.get_nowait())
+        except Empty:
+            return messages
 
 
 def load():
@@ -97,12 +132,13 @@ def completed(budget: int) -> dict:
     return done
 
 
-def tune(name: str, trials: int, threads: int, device: str = "cpu") -> dict:
+def tune(name: str, trials: int, threads: int, device: str = "cpu", progress=None) -> dict:
     """Run one Optuna study for one model, then refit its best parameters and save the forecasts.
 
     Each trial is scored fold by fold. After the second fold a trial whose running mean MAE is worse than the
     median of earlier trials at the same fold is stopped (median pruning), which saves computation without
     changing how the best trial is chosen: only trials scored on all folds can be best.
+    progress is an optional queue that receives progress messages for the main process.
     """
     import numpy as np
     import optuna
@@ -139,9 +175,12 @@ def tune(name: str, trials: int, threads: int, device: str = "cpu") -> dict:
         return float(np.mean(scores))
 
     started = time.time()
+    _say(progress, f"{name:28s} started, {n_trials} trials on {device}")
     study = optuna.create_study(study_name=name, direction="minimize", sampler=sampler, pruner=pruner)
-    study.optimize(objective, n_trials=n_trials)
+    every = 1 if spec.grid else REPORT_EVERY
+    study.optimize(objective, n_trials=n_trials, callbacks=[progress_callback(name, n_trials, progress, started, every)])
     best = study.best_trial
+    _say(progress, f"{name:28s} refitting the best trial on every fold")
     save_forecasts(name, run(best.params))
     trials_table = study.trials_dataframe(attrs=("number", "value", "params", "user_attrs", "duration", "state"))
     trials_table.assign(model=name).to_csv(OUT / "trials" / f"{name.replace(' ', '_')}.csv", index=False)
@@ -152,7 +191,7 @@ def tune(name: str, trials: int, threads: int, device: str = "cpu") -> dict:
                          "sampler": type(sampler).__name__, "device": device}, trials)
 
 
-def combinations(tuned: dict, threads: int) -> list[dict]:
+def combinations(tuned: dict, threads: int, log: Callable[[str], None] | None = None) -> list[dict]:
     """Equal weight average and stacking of the tuned single complex models, each on the device it was tuned on."""
     from lankagrid.models import evaluate as E
     from lankagrid.models.candidates import SPECS, model_factory
@@ -170,6 +209,9 @@ def combinations(tuned: dict, threads: int) -> list[dict]:
         def factory():
             model = ModelCombination(members, method)
             fitted.append(model)
+            if log is not None:
+                log(f"{label:28s} fitting fold {len(fitted)}/{len(data['folds'])} with {len(members)} members, "
+                    f"{time.time() - started:5.0f} s")
             return model
 
         save_forecasts(label, E.cross_validate(factory, data["X"], data["y"], data["folds"]))
@@ -179,7 +221,7 @@ def combinations(tuned: dict, threads: int) -> list[dict]:
     return results
 
 
-def classical(budget: int) -> list[dict]:
+def classical(budget: int, progress=None) -> list[dict]:
     """Rule based baselines and the seasonal ARIMA baseline."""
     from lankagrid.models import evaluate as E
     from lankagrid.models.baselines import HistoryBaseline
@@ -192,10 +234,13 @@ def classical(budget: int) -> list[dict]:
         results.append(save_summary({"model": name, "rank": 0}, budget))
     started, fitted = time.time(), []
     log_history, regressors = usable_history(data["history"]), calendar_regressors(data["X"])
+    _say(progress, f"{'seasonal arima':28s} started, order chosen by AIC in each of {len(data['folds'])} folds")
 
     def factory():
         model = SarimaxForecaster(log_history, regressors)
         fitted.append(model)
+        _say(progress, f"{'seasonal arima':28s} fitting fold {len(fitted)}/{len(data['folds'])}, "
+                       f"{time.time() - started:5.0f} s")
         return model
 
     save_forecasts("seasonal arima", E.cross_validate(factory, data["X"], data["y"], data["folds"]))
@@ -203,6 +248,28 @@ def classical(budget: int) -> list[dict]:
                                  "order_by_fold": {i: [list(o) for o in m.order_] for i, m in enumerate(fitted, 1)}},
                                 budget))
     return results
+
+
+def _collect(labels: dict, progress, results: dict, log: Callable[[str], None], started: float) -> None:
+    """Wait for the submitted jobs, logging worker progress as it arrives and a heartbeat during long silences."""
+    pending, last = set(labels), time.time()
+    while pending:
+        done, pending = wait(pending, timeout=POLL_SECONDS, return_when=FIRST_COMPLETED)
+        for message in drain(progress):
+            log(message)
+            last = time.time()
+        for job in done:
+            result = job.result()
+            for item in result if isinstance(result, list) else [result]:
+                results[item["model"]] = item
+                log(f"{item['model']:28s} finished after {time.time() - started:6.0f} s")
+            last = time.time()
+        if pending and time.time() - last >= HEARTBEAT_SECONDS:
+            running = ", ".join(sorted(labels[job] for job in pending))
+            log(f"{'still running':28s} {running} ({(time.time() - started) / 60:.0f} min elapsed)")
+            last = time.time()
+    for message in drain(progress):
+        log(message)
 
 
 def run_benchmark(trials: int = 40, workers: int = 6, threads: int = 1, models: list[str] | None = None,
@@ -231,21 +298,23 @@ def run_benchmark(trials: int = 40, workers: int = 6, threads: int = 1, models: 
         log(f"{name:28s} loaded from a completed earlier run")
     classical_names = [*RULE_BASED, "seasonal arima"]
     # Fresh worker processes (spawn) on every platform: forking a notebook kernel is unsafe with CUDA libraries.
-    with ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn")) as pool:
-        jobs = []
+    # Workers send progress through a managed queue, because their own output does not reach a notebook cell.
+    context = multiprocessing.get_context("spawn")
+    with context.Manager() as manager, ProcessPoolExecutor(max_workers=workers, mp_context=context) as pool:
+        progress = manager.Queue()
+        labels = {}
         if not all(name in results for name in classical_names):
-            jobs.append(pool.submit(classical, trials))  # the seasonal ARIMA is long, so it starts first
-        jobs += [pool.submit(tune, name, trials, threads, "cuda" if gpu and name in GPU_MODELS else "cpu")
-                 for name in names if name not in results]
-        for job in as_completed(jobs):
-            result = job.result()
-            for item in result if isinstance(result, list) else [result]:
-                results[item["model"]] = item
-                log(f"{item['model']:28s} finished after {time.time() - started:6.0f} s")
+            # the seasonal ARIMA is long, so it starts first
+            labels[pool.submit(classical, trials, progress)] = "seasonal arima and rule based baselines"
+        for name in names:
+            if name not in results:
+                device = "cuda" if gpu and name in GPU_MODELS else "cpu"
+                labels[pool.submit(tune, name, trials, threads, device, progress)] = name
+        _collect(labels, progress, results, log, started)
     learned = {k: v for k, v in results.items() if "params" in v}
     combined = ("average of complex models", "stacking of complex models")
     if not all(name in results for name in combined):
-        for item in combinations(learned, threads=workers * threads):
+        for item in combinations(learned, threads=workers * threads, log=log):
             results[item["model"]] = save_summary(item, trials)
             log(f"{item['model']:28s} finished after {time.time() - started:6.0f} s")
 
