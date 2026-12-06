@@ -31,8 +31,8 @@ def get_bundle() -> S.Bundle:
 
 
 @st.cache_data
-def get_data() -> pd.DataFrame:
-    return S.load_data()
+def get_data(release_key: str) -> pd.DataFrame:
+    return S.load_release_data(release_key)
 
 
 @st.cache_resource
@@ -41,15 +41,16 @@ def get_config() -> TrainingConfig:
 
 
 @st.cache_data(show_spinner="Building the forecast")
-def run_forecast(_bundle: S.Bundle, name: str, day: pd.Timestamp, scenario: S.Scenario):
-    start = max(S.forecastable(get_data(), get_config())[0], day - pd.Timedelta(days=HISTORY_DAYS))
-    window = S.forecast(_bundle, get_data(), start, day, get_config(), scenario)
-    return window, S.drivers(_bundle, get_data(), day, get_config(), scenario)
+def run_forecast(_bundle: S.Bundle, name: str, release_key: str, _data: pd.DataFrame,
+                 day: pd.Timestamp, scenario: S.Scenario):
+    start = max(S.forecastable(_data, get_config())[0], day - pd.Timedelta(days=HISTORY_DAYS))
+    window = S.forecast(_bundle, _data, start, day, get_config(), scenario)
+    return window, S.drivers(_bundle, _data, day, get_config(), scenario)
 
 
 @st.cache_data(show_spinner="Measuring which inputs the model relies on")
-def run_importance(_bundle: S.Bundle, name: str) -> pd.DataFrame:
-    return S.global_importance(_bundle, get_data(), get_config())
+def run_importance(_bundle: S.Bundle, name: str, release_key: str, _data: pd.DataFrame) -> pd.DataFrame:
+    return S.global_importance(_bundle, _data, get_config())
 
 
 @st.cache_data
@@ -69,20 +70,32 @@ def bar(series: pd.Series, title: str, signed: bool) -> alt.Chart:
 def trend(window: pd.DataFrame, day: pd.Timestamp, band: list[float] | None) -> alt.Chart:
     frame = window.reset_index(names="date").melt("date", ["actual_gwh", "forecast_gwh"], "series", "gwh")
     frame["series"] = frame["series"].map({"actual_gwh": "Reported", "forecast_gwh": "Forecast"})
+    date_axis = alt.X("date:T", title="Date", axis=alt.Axis(format="%d %b", tickCount=6, labelAngle=0))
+    generation_axis = alt.Axis(title="Generation (GWh per day)", domain=True, ticks=True, titlePadding=10)
     lines = alt.Chart(frame.dropna()).mark_line(point=alt.OverlayMarkDef(size=18)).encode(
-        x=alt.X("date:T", title=None), y=alt.Y("gwh:Q", title="GWh per day", scale=alt.Scale(zero=False)),
+        x=date_axis, y=alt.Y("gwh:Q", axis=generation_axis, scale=alt.Scale(zero=False)),
         color=alt.Color("series:N", title=None, scale=alt.Scale(range=[BLUE, RED])),
         tooltip=[alt.Tooltip("date:T", format="%a %d %b %Y"), "series:N", alt.Tooltip("gwh:Q", format=".2f")])
-    layers = [lines, alt.Chart(pd.DataFrame({"date": [day]})).mark_rule(strokeDash=[4, 4], color="gray").encode(x="date:T")]
+    layers = [lines, alt.Chart(pd.DataFrame({"date": [day]})).mark_rule(strokeDash=[4, 4], color="gray").encode(x=date_axis)]
     if band:
         value = window.loc[day, "forecast_gwh"]
         box = pd.DataFrame({"date": [day], "low": [value + band[0]], "high": [value + band[1]]})
-        layers.insert(0, alt.Chart(box).mark_errorbar(thickness=2, ticks=True, color=RED).encode(x="date:T", y="low:Q", y2="high:Q"))
-    return alt.layer(*layers).properties(height=340)
+        layers.insert(0, alt.Chart(box).mark_errorbar(thickness=2, ticks=True, color=RED).encode(
+            x=date_axis, y=alt.Y("low:Q", axis=generation_axis), y2="high:Q"))
+    return alt.layer(*layers).properties(height=340, padding={"left": 10, "right": 8, "top": 8, "bottom": 16})
 
 
 def change(now: float, before: float) -> str | None:
     return None if pd.isna(before) or before == 0 else f"{(now - before) / before:+.1%}"
+
+
+def observation_note(data: pd.DataFrame, day: pd.Timestamp) -> str:
+    if day > data.index.max():
+        return f"Latest date in this dataset: {data.index.max():%d %b %Y}."
+    if day not in data.index:
+        return f"No dataset row for {day:%d %b %Y}."
+    reason = str(data.at[day, "status"]).replace("_", " ")
+    return f"{day:%d %b %Y}: {reason}."
 
 
 def sidebar(first: pd.Timestamp, last: pd.Timestamp) -> tuple[pd.Timestamp, S.Scenario]:
@@ -96,10 +109,9 @@ def sidebar(first: pd.Timestamp, last: pd.Timestamp) -> tuple[pd.Timestamp, S.Sc
     return day, S.Scenario(None if holiday == ORDINARY else holiday, election, float(level))
 
 
-def forecast_tab(bundle: S.Bundle, day: pd.Timestamp, scenario: S.Scenario) -> None:
-    data = get_data()
+def forecast_tab(bundle: S.Bundle, data: pd.DataFrame, release_key: str, day: pd.Timestamp, scenario: S.Scenario) -> None:
     try:
-        window, drivers = run_forecast(bundle, bundle.name, day, scenario)
+        window, drivers = run_forecast(bundle, bundle.name, release_key, data, day, scenario)
     except (ValueError, KeyError) as error:
         st.error(f"No forecast for this day: {error}")
         return
@@ -112,9 +124,15 @@ def forecast_tab(bundle: S.Bundle, day: pd.Timestamp, scenario: S.Scenario) -> N
     cols = st.columns(4)
     cols[0].metric("Forecast", f"{value:,.2f} GWh", help=f"{value * 1000:,.0f} MWh")
     cols[1].metric("Same weekday last week", "n/a" if pd.isna(week) else f"{week:,.2f} GWh", change(value, week), delta_color="off")
-    cols[2].metric("Same weekday last year", "n/a" if pd.isna(year) else f"{year:,.2f} GWh", change(value, year), delta_color="off")
-    cols[3].metric("Reported", "not yet reported" if pd.isna(actual) else f"{actual:,.2f} GWh",
+    cols[2].metric("Same weekday last year", "Unavailable" if pd.isna(year) else f"{year:,.2f} GWh", change(value, year), delta_color="off")
+    cols[3].metric("Reported", "Unavailable" if pd.isna(actual) else f"{actual:,.2f} GWh",
                    None if pd.isna(actual) else f"error {value - actual:+.2f} GWh", delta_color="off")
+    if pd.isna(week):
+        cols[1].caption(observation_note(data, day - pd.Timedelta(days=7)))
+    if pd.isna(year):
+        cols[2].caption(observation_note(data, day - pd.Timedelta(weeks=52)))
+    if pd.isna(actual):
+        cols[3].caption(observation_note(data, day))
     band = bundle.metadata.get("interval_gwh")
     if band:
         st.write(f"**{bundle.metadata.get('interval_level', 0.8):.0%} prediction interval:** {value + band[0]:,.2f} to {value + band[1]:,.2f} GWh.")
@@ -126,10 +144,10 @@ def forecast_tab(bundle: S.Bundle, day: pd.Timestamp, scenario: S.Scenario) -> N
     right.caption("Each group of inputs is swapped for its values on ordinary recent days. The change in the forecast is that group's effect.")
 
 
-def explain_tab(bundle: S.Bundle) -> None:
+def explain_tab(bundle: S.Bundle, data: pd.DataFrame, release_key: str) -> None:
     st.subheader("What the model relies on")
     st.write("The inputs are shuffled in groups across the last 365 reported days. The more the error rises, the more the model relies on that group.")
-    table = run_importance(bundle, bundle.name)
+    table = run_importance(bundle, bundle.name, release_key, data)
     st.altair_chart(bar(table["mae_rise_gwh"], "Rise in mean absolute error when shuffled (GWh)", False), width="stretch")
     st.caption(f"Baseline error on these days: {table.attrs.get('base_mae_gwh', float('nan')):.2f} GWh. Both explanations call only the model's predict, so they describe the whole ensemble.")
     with st.expander("Input groups"):
@@ -173,13 +191,20 @@ def main() -> None:
         st.warning(f"The forecasting model is not available yet. {error}")
         about_tab()
         return
-    first, last = S.forecastable(get_data(), get_config())
+    try:
+        release_key = S.live_release_key()
+        data = get_data(release_key)
+    except (ValueError, OSError) as error:
+        st.error(f"Cannot load the live dataset: {error}")
+        return
+    st.caption(f"Latest trusted observation: {S.last_reported(data):%d %b %Y}")
+    first, last = S.forecastable(data, get_config())
     day, scenario = sidebar(first, last)
     tabs = st.tabs(["Forecast", "Explainability", "Model and results", "About the data"])
     with tabs[0]:
-        forecast_tab(bundle, day, scenario)
+        forecast_tab(bundle, data, release_key, day, scenario)
     with tabs[1]:
-        explain_tab(bundle)
+        explain_tab(bundle, data, release_key)
     with tabs[2]:
         model_tab(bundle)
     with tabs[3]:

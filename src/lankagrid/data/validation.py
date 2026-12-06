@@ -113,6 +113,16 @@ def blackout_drops(saved: pd.DataFrame, grid_events: pd.DataFrame) -> list[float
     return ratios
 
 
+def full_calendar_years(saved: pd.DataFrame) -> pd.DataFrame:
+    """Select complete calendar years for annual holiday-count checks."""
+    calendar = saved.loc["2015":]
+    complete_years = [year for year, group in calendar.groupby(calendar.index.year)
+                      if group.index.min() == pd.Timestamp(year, 1, 1)
+                      and group.index.max() == pd.Timestamp(year, 12, 31)
+                      and len(group) == len(pd.date_range(f"{year}-01-01", f"{year}-12-31"))]
+    return calendar[calendar.index.year.isin(complete_years)]
+
+
 def run_checks(saved: pd.DataFrame, processed: pd.DataFrame, dictionary: pd.DataFrame,
                matched: pd.DataFrame, grid_events: pd.DataFrame, cfg: build.PreprocessConfig,
                pucsl_dir: Path) -> pd.DataFrame:
@@ -120,7 +130,7 @@ def run_checks(saved: pd.DataFrame, processed: pd.DataFrame, dictionary: pd.Data
     core_cols = [f"{g}_mwh" for g in quality.CORE_GROUPS]
     flag_cols = [f"flag_{r}" for r in build.REASONS]
     first_flag = saved[flag_cols].idxmax(axis=1).str.removeprefix("flag_").where(saved[flag_cols].any(axis=1), "ok")
-    by_year = saved.loc["2015":].groupby("year")
+    by_year = full_calendar_years(saved).groupby("year")
     drops = blackout_drops(saved, grid_events)
     errors = schema_errors(saved)
     checks = [

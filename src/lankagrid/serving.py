@@ -7,18 +7,21 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+import json
 
 import joblib
 import numpy as np
 import pandas as pd
 
 from lankagrid.data.calendar_lk import build_calendar
+from lankagrid.data import release
 from lankagrid.models import explain as X
 from lankagrid.models import features as F
 from lankagrid.models.config import TrainingConfig
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data" / "processed" / "lka_daily_generation.csv"
+LIVE = ROOT / "data" / "live"
 ELECTIONS = ROOT / "data" / "external" / "sri_lanka_elections.csv"
 CONFIG = ROOT / "configs" / "training.json"
 BUNDLE = ROOT / "models" / "model.joblib"
@@ -52,6 +55,35 @@ def load_bundle(path: Path = BUNDLE) -> Bundle:
 
 def load_data(path: Path = DATA) -> pd.DataFrame:
     return pd.read_csv(path, parse_dates=["date"], index_col="date")
+
+
+def live_release_key(directory: Path = LIVE) -> str:
+    """Read the small manifest as a cache key; a missing directory selects the frozen data."""
+    if not directory.exists():
+        return "frozen"
+    try:
+        return (directory / "release.json").read_text(encoding="utf-8")
+    except OSError as error:
+        raise ValueError(f"Live dataset manifest unavailable: {error}") from error
+
+
+def load_release_data(key: str, directory: Path = LIVE) -> pd.DataFrame:
+    """Verify a selected release before reading it; reject changes during loading."""
+    if key == "frozen":
+        if directory.exists():
+            raise ValueError("Live dataset changed while loading. Refresh the page.")
+        return load_data()
+    try:
+        expected = json.loads(key)
+        actual = release.verify_manifest(directory)
+        if actual != expected:
+            raise ValueError("Live dataset changed while loading. Refresh the page.")
+        data = load_data(directory / release.DATA_FILE)
+        if live_release_key(directory) != key:
+            raise ValueError("Live dataset changed while loading. Refresh the page.")
+        return data
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValueError(f"Live dataset unavailable: {error}") from error
 
 
 def last_reported(df: pd.DataFrame) -> pd.Timestamp:

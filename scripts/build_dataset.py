@@ -25,12 +25,12 @@ PROCESSED = ROOT / "data" / "processed"
 log = logging.getLogger("build_dataset")
 
 
-def load_inputs() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    integrity = raw_loader.verify_manifest(PUCSL)
+def load_inputs(raw_dir: Path = PUCSL) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    integrity = raw_loader.verify_manifest(raw_dir)
     if not integrity["hash_ok"].all():
         raise RuntimeError(f"{(~integrity['hash_ok']).sum()} archived files do not match their hashes")
-    rows = raw_loader.load_daily_generation(PUCSL)
-    raw = rows.merge(raw_loader.load_plants(PUCSL), on="plant_id", how="left")
+    rows = raw_loader.load_daily_generation(raw_dir)
+    raw = rows.merge(raw_loader.load_plants(raw_dir), on="plant_id", how="left")
     if len(raw) != len(rows) or raw["energy_type"].isna().any():
         raise RuntimeError("plant metadata join changed the row count or left plants unmatched")
     return (raw, events.load_events(EXTERNAL / "sri_lanka_grid_events.csv"),
@@ -64,20 +64,22 @@ def write_outputs(result: build.BuildResult, table: pd.DataFrame, cfg: build.Pre
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", type=Path, default=ROOT / "configs" / "preprocessing.json")
+    parser.add_argument("--raw-dir", type=Path, default=PUCSL)
+    parser.add_argument("--out-dir", type=Path, default=PROCESSED)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
     cfg = build.PreprocessConfig.from_json(args.config)
-    raw, grid_events, demand_events, exclusions = load_inputs()
+    raw, grid_events, demand_events, exclusions = load_inputs(args.raw_dir)
     result = build.build_dataset(raw, grid_events, demand_events, cfg, exclusions)
     table = dictionary.data_dictionary(result.processed)
     checks = validation.run_checks(result.processed, result.processed, table, result.events_matched,
-                                   grid_events, cfg, PUCSL)
+                                   grid_events, cfg, args.raw_dir)
     failed = checks[checks["result"] == "FAIL"]
     if len(failed):
         log.error("validation failed, nothing written:\n%s", failed.to_string(index=False))
         return 1
-    digest = write_outputs(result, table, cfg, checks, PROCESSED)
+    digest = write_outputs(result, table, cfg, checks, args.out_dir)
     log.info("wrote %d days, %d target days, sha256 %s", len(result.processed),
              result.processed["generation_mwh"].notna().sum(), digest)
     return 0

@@ -4,3 +4,6 @@ data/raw/** -text
 # Data files are written with LF on every platform, so published SHA-256 hashes match any checkout.
 *.csv  text eol=lf
 *.json text eol=lf
+
+# Live source responses are hashed as received.
+data/live/raw/** -text

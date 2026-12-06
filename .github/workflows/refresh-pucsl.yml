@@ -1,0 +1,128 @@
+name: Refresh PUCSL data
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Run mode
+        type: choice
+        options: [dry-run, publish, mirror-only]
+        default: dry-run
+      end:
+        description: Optional end date (YYYY-MM-DD)
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: pucsl-data-publication
+  cancel-in-progress: false
+jobs:
+  candidate:
+    if: >-
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      (github.event_name != 'schedule' || vars.PUCSL_SCHEDULE_ENABLED == 'true') &&
+      (github.event_name == 'schedule' || inputs.mode != 'mirror-only')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Build validated candidate
+        env:
+          REQUESTED_END: ${{ inputs.end }}
+        run: |
+          set -euo pipefail
+          args=(--stage-dir "$RUNNER_TEMP/pucsl-refresh")
+          if [ -n "$REQUESTED_END" ]; then
+            [[ "$REQUESTED_END" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
+            args+=(--end "$REQUESTED_END")
+          fi
+          python scripts/refresh_pucsl.py "${args[@]}"
+          echo "### Candidate result" >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/pucsl-refresh/result.json" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pucsl-candidate
+          path: |
+            ${{ runner.temp }}/pucsl-refresh/result.json
+            ${{ runner.temp }}/pucsl-refresh/candidate/
+            ${{ runner.temp }}/pucsl-refresh/fetch/pucsl/MANIFEST.csv
+          if-no-files-found: warn
+          retention-days: 7
+  publish:
+    needs: candidate
+    if: >-
+      needs.candidate.result == 'success' &&
+      (github.event_name == 'schedule' || inputs.mode == 'publish')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: pucsl-candidate
+          path: ${{ runner.temp }}/artifact
+      - name: Commit accepted snapshot
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          result="$RUNNER_TEMP/artifact/result.json"
+          candidate="$RUNNER_TEMP/artifact/candidate"
+          git fetch origin "$DEFAULT_BRANCH"
+          [ "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)" ] || { echo "Default branch changed; rerun refresh"; exit 1; }
+          if python -c 'import json,sys; d=json.load(open(sys.argv[1])); sys.exit(not (d["raw_changed"] or d["release_changed"]))' "$result" || [ ! -f data/live/release.json ]; then
+            mkdir -p data/live
+            git rm -r --ignore-unmatch -- data/live/raw
+            rm -rf -- data/live/raw
+            cp -R "$candidate/raw" data/live/raw
+            if python -c 'import json,sys; sys.exit(not json.load(open(sys.argv[1]))["release_changed"])' "$result" || [ ! -f data/live/release.json ]; then
+              cp "$candidate/lka_daily_generation.csv" "$candidate/data_dictionary.csv" "$candidate/release.json" data/live/
+            fi
+            git add -- data/live/lka_daily_generation.csv data/live/data_dictionary.csv data/live/release.json data/live/raw
+            git diff --cached --stat
+            if ! git diff --cached --quiet; then
+              git config user.name 'github-actions[bot]'
+              git config user.email '41898282+users.noreply.github.com'
+              git commit -m 'data: refresh PUCSL generation snapshot'
+              git push origin "HEAD:refs/heads/$DEFAULT_BRANCH"
+            fi
+          fi
+          echo "Accepted commit: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+  mirror:
+    needs: [candidate, publish]
+    if: >-
+      always() && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
+      (needs.publish.result == 'success' ||
+       (github.event_name == 'workflow_dispatch' && inputs.mode == 'mirror-only'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt -r scripts/requirements-mirror.txt
+      - name: Mirror latest accepted release
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          test -n "$HF_TOKEN"
+          git fetch origin "$DEFAULT_BRANCH"
+          revision=$(git log -1 --format=%H FETCH_HEAD -- data/live/lka_daily_generation.csv data/live/data_dictionary.csv data/live/release.json)
+          test -n "$revision"
+          python scripts/mirror_dataset.py "$revision" | tee -a "$GITHUB_STEP_SUMMARY"

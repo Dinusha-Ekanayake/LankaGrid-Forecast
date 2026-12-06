@@ -217,6 +217,10 @@ Then run notebook 07 to refit the selected model, score the test year and save `
 python scripts/presentation_data.py && cd presentation && npm install && node make_deck.js
 ```
 
+### Scheduled data refresh
+
+The PUCSL refresh workflow is prepared in `.github/workflows/refresh-pucsl.yml`. Its schedule remains disabled until the repository variable `PUCSL_SCHEDULE_ENABLED` is set to `true`. A manual run defaults to dry-run, which builds and validates a candidate without publishing. The publish mode commits the validated live snapshot and mirrors it to Hugging Face. Mirror-only retries the latest accepted release. Publishing requires repository write permissions and a dataset-scoped `HF_TOKEN` Actions secret. The frozen training data and trained model remain available for reproducibility.
+
 ## 11. Testing and quality
 * 165 unit tests cover the data checks, the features (including lookahead tests), the split, the ensembles, the diagnostics against statsmodels, the explanations, the scenario inputs and the serving code.
 * Seeds are fixed (`configs/training.json`), the dataset hash is stored with the selected features and checked before training, and the hardware and versions of every training run are recorded in `reports/benchmark/benchmark.json`.
