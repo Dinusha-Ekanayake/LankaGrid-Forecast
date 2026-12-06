@@ -9,10 +9,12 @@ Protocol, identical for every learned model:
 - the best parameters are refitted on each fold and their validation forecasts saved.
 Model combinations (equal and inverse error weighted averages, stacking, greedy ensemble selection and special
 day stacking, see ensemble.py) use the tuned single complex models as members. Rule based baselines need no
-fit. After tuning, every complex model that accepts sample weights is refitted with its tuned parameters under
-the two rare day weighting schemes of weighting.py, which tests whether weighting the special days corrects the
-imbalance between ordinary and special days. Two averaging variants of single models are also refitted: seed
-bagging of the gradient boosting models and the mean of the best tuning trials of each complex model.
+fit. run_benchmark trains these candidate models and writes reports/benchmark (notebook 05).
+
+run_experiments refits variants of the tuned models and writes reports/experiments (notebook 06). The variants
+are experiments, not candidates for selection: every complex model that accepts sample weights under the two
+rare day weighting schemes of weighting.py, seed bagging of the gradient boosting models and the mean of the
+best tuning trials of each complex model. Each variant reuses the tuned parameters of its model.
 Models are tuned in parallel processes on the CPU. The locked test year is never read.
 """
 from __future__ import annotations
@@ -34,6 +36,7 @@ from queue import Empty
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "reports" / "benchmark"
+EXPERIMENTS = ROOT / "reports" / "experiments"
 # Most expensive first, so the slowest studies do not run alone at the end of the benchmark.
 COST_ORDER = ("gaussian process", "adaboost", "random forest", "bagged trees", "catboost", "extra trees",
               "lightgbm", "xgboost", "svr", "decision tree", "ridge")
@@ -123,8 +126,8 @@ def load():
                 scales=E.fold_scales(fs.target, folds), features=selection["features"], digest=digest)
 
 
-def save_forecasts(name: str, preds) -> None:
-    path = OUT / "forecasts" / f"{name.replace(' ', '_')}.csv"
+def save_forecasts(name: str, preds, out: Path = OUT) -> None:
+    path = out / "forecasts" / f"{name.replace(' ', '_')}.csv"
     path.parent.mkdir(parents=True, exist_ok=True)
     preds.assign(model=name).to_csv(path, float_format="%.6f")
 
@@ -142,21 +145,21 @@ def _slug(name: str) -> str:
     return name.replace(" ", "_")
 
 
-def save_summary(item: dict, budget: int) -> dict:
+def save_summary(item: dict, budget: int, out: Path = OUT) -> dict:
     """Record a finished model at once, so that an interrupted run can resume without repeating it."""
-    path = OUT / "summaries" / f"{_slug(item['model'])}.json"
+    path = out / "summaries" / f"{_slug(item['model'])}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({**item, "trial_budget": budget, "protocol": PROTOCOL}, indent=1, default=str) + "\n")
     return item
 
 
-def completed(budget: int) -> dict:
+def completed(budget: int, out: Path = OUT) -> dict:
     """Summaries of models already finished under the same trial budget, with their forecasts on disk."""
     done = {}
-    for path in sorted((OUT / "summaries").glob("*.json")):
+    for path in sorted((out / "summaries").glob("*.json")):
         item = json.loads(path.read_text())
         same = item.get("trial_budget") == budget and item.get("protocol") == PROTOCOL
-        if (same or item["rank"] == 0) and (OUT / "forecasts" / f"{path.stem}.csv").exists():
+        if (same or item["rank"] == 0) and (out / "forecasts" / f"{path.stem}.csv").exists():
             done[item["model"]] = item
     return done
 
@@ -276,10 +279,10 @@ def weighted(name: str, params: dict, scheme: str, budget: int, threads: int, de
     _say(progress, f"{label:40s} started")
     base = model_factory(name, params, data["X"], data["features"], data["cfg"].seed, threads, device)
     save_forecasts(label, E.cross_validate(lambda: RareDayWeighting(base(), scheme), data["X"], data["y"],
-                                           data["folds"]))
+                                           data["folds"]), EXPERIMENTS)
     return save_summary({"model": label, "rank": SPECS[name].rank, "base_model": name, "weighting": scheme,
                          "base_params": params, "device": device, "seconds": round(time.time() - started, 1)},
-                        budget)
+                        budget, EXPERIMENTS)
 
 
 def best_trials(name: str, count: int = TOP_TRIALS) -> list[dict]:
@@ -329,9 +332,11 @@ def averaged(name: str, kind: str, params: dict, budget: int, threads: int, devi
         raise ValueError(f"kind must be 'seeds' or 'trials', got {kind!r}")
     started = time.time()
     _say(progress, f"{label:40s} started")
-    save_forecasts(label, E.cross_validate(lambda: MeanOfModels(versions), data["X"], data["y"], data["folds"]))
+    save_forecasts(label, E.cross_validate(lambda: MeanOfModels(versions), data["X"], data["y"], data["folds"]),
+                   EXPERIMENTS)
     return save_summary({"model": label, "rank": SPECS[name].rank, "base_model": name, "averaging": kind,
-                         **detail, "device": device, "seconds": round(time.time() - started, 1)}, budget)
+                         **detail, "device": device, "seconds": round(time.time() - started, 1)}, budget,
+                        EXPERIMENTS)
 
 
 def _collect(labels: dict, progress, results: dict, log: Callable[[str], None], started: float) -> None:
@@ -356,9 +361,38 @@ def _collect(labels: dict, progress, results: dict, log: Callable[[str], None], 
         log(message)
 
 
+def _prepare(threads: int, out: Path) -> None:
+    """Thread limits and import path for the worker processes, and the output folders."""
+    for variable in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+        os.environ[variable] = str(threads)  # inherited by the worker processes, avoids oversubscription
+    src = str(ROOT / "src")
+    os.environ["PYTHONPATH"] = os.pathsep.join([src, os.environ.get("PYTHONPATH", "")]).rstrip(os.pathsep)
+    for folder in ("forecasts", "trials", "summaries"):
+        (out / folder).mkdir(parents=True, exist_ok=True)
+
+
+def _versions() -> dict:
+    return {"python": sys.version.split()[0],
+            **{p: metadata.version(p) for p in ("optuna", "scikit-learn", "xgboost", "lightgbm", "catboost")}}
+
+
+def _record(path: Path, info: dict, trained: list[str], workers: int) -> dict:
+    """Write the run's results, keeping a record of every earlier run, since a resumed run only trains the
+    models that were missing. A run that only loads finished results trains nothing, so it adds no record."""
+    runs = json.loads(path.read_text()).get("runs", []) if path.exists() else []
+    info["runs"] = runs + ([{"cpu_threads": info["cpu_threads"], "gpu": info["gpu"], "platform": info["platform"],
+                             "workers": workers, "seconds": info["total_seconds"], "models_trained": trained}]
+                           if trained else [])
+    if info["runs"]:
+        info["total_seconds"] = info["runs"][-1]["seconds"]  # the duration of the last run that trained models
+    path.write_text(json.dumps(info, indent=1, default=str) + "\n")
+    return info
+
+
 def run_benchmark(trials: int = 40, workers: int = 6, threads: int = 1, models: list[str] | None = None,
                   log: Callable[[str], None] | None = None, resume: bool = True, gpu: bool = True) -> dict:
-    """Tune every model in parallel, then the combinations. Saves forecasts, trials and benchmark.json.
+    """Tune every candidate model in parallel, then the combinations. Saves forecasts, trials and benchmark.json
+    in reports/benchmark.
 
     With resume, models already finished under the same trial budget (for example before an interruption)
     are loaded from reports/benchmark/summaries instead of being tuned again, and the log says so.
@@ -369,27 +403,13 @@ def run_benchmark(trials: int = 40, workers: int = 6, threads: int = 1, models: 
 
     log = log or (lambda message: print(message, flush=True))
     names = sorted(models or list(SPECS), key=lambda n: COST_ORDER.index(n) if n in COST_ORDER else len(COST_ORDER))
-    for variable in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
-        os.environ[variable] = str(threads)  # inherited by the worker processes, avoids oversubscription
-    src = str(ROOT / "src")
-    os.environ["PYTHONPATH"] = os.pathsep.join([src, os.environ.get("PYTHONPATH", "")]).rstrip(os.pathsep)
-    for folder in ("forecasts", "trials", "summaries"):
-        (OUT / folder).mkdir(parents=True, exist_ok=True)
-
-    from lankagrid.models.weighting import SCHEMES
-
-    weighting_jobs = [(name, scheme) for name in names if SPECS[name].rank == 3 and name not in UNWEIGHTED
-                      for scheme in SCHEMES]
-    averaging_jobs = ([(name, "seeds") for name in names if name in SEED_BAGGED]
-                      + [(name, "trials") for name in names if SPECS[name].rank == 3 and name not in NO_TOP_TRIALS])
-    averaged_name = {"seeds": seed_bagged_name, "trials": top_trials_name}
-    known = {*RULE_BASED, *names, *COMBINED, *(weighted_name(n, s) for n, s in weighting_jobs),
-             *(averaged_name[k](n) for n, k in averaging_jobs)}
+    _prepare(threads, OUT)
+    known = {*RULE_BASED, *names, *COMBINED}
     started = time.time()
     # Only models of the current candidate set are reused, so results of removed models are ignored.
     results = {k: v for k, v in completed(trials).items() if k in known} if resume else {}
     previous = set(results)
-    for name in results:
+    for name in sorted(results):
         log(f"{name:40s} loaded from a completed earlier run")
     if not all(name in results for name in RULE_BASED):
         for item in rule_based(trials):
@@ -406,24 +426,8 @@ def run_benchmark(trials: int = 40, workers: int = 6, threads: int = 1, models: 
                 device = "cuda" if gpu and name in GPU_MODELS else "cpu"
                 labels[pool.submit(tune, name, trials, threads, device, progress)] = name
         _collect(labels, progress, results, log, started)
-        # Rare day weighting: each tuned model refitted with its tuned parameters under each scheme.
-        labels = {}
-        for name, scheme in weighting_jobs:
-            if weighted_name(name, scheme) not in results:
-                tuned = results[name]
-                job = pool.submit(weighted, name, tuned["params"], scheme, trials, threads,
-                                  tuned.get("device", "cpu"), progress)
-                labels[job] = weighted_name(name, scheme)
-        # Averaging variants: seed bagging and the mean of the best tuning trials of each model.
-        for name, kind in averaging_jobs:
-            if averaged_name[kind](name) not in results:
-                tuned = results[name]
-                job = pool.submit(averaged, name, kind, tuned["params"], trials, threads,
-                                  tuned.get("device", "cpu"), progress)
-                labels[job] = averaged_name[kind](name)
-        _collect(labels, progress, results, log, started)
     learned = {k: v for k, v in results.items() if "params" in v}
-    members = {k for k, v in learned.items() if SPECS[k].rank == 3}
+    members = {k for k in learned if SPECS[k].rank == 3}
     recomputed = set()
     # Combinations are recomputed when one is missing or when the set of tuned complex models has changed.
     if not all(name in results and set(results[name].get("members", [])) == members for name in COMBINED):
@@ -438,36 +442,84 @@ def run_benchmark(trials: int = 40, workers: int = 6, threads: int = 1, models: 
                          "objective": "mean validation MAE over the folds (GWh)", "seed": data["cfg"].seed,
                          "folds": len(data["folds"]), "target": "ratio", "features": data["features"]},
             "dataset_sha256": data["digest"], "cpu_threads": os.cpu_count(), "gpu": gpu_name() if gpu else None,
-            "platform": sys.platform, "workers": workers,
-            "threads_per_model": threads, "gpu_models": list(GPU_MODELS) if gpu else [], "total_seconds": round(time.time() - started, 1),
-            "rare_day_weighting": {"schemes": list(SCHEMES), "models": sorted({n for n, _ in weighting_jobs})},
-            "averaging": {"seed_bagging": {"models": [n for n, k in averaging_jobs if k == "seeds"],
-                                           "seeds": SEED_COUNT},
-                          "best_trials": {"models": [n for n, k in averaging_jobs if k == "trials"],
-                                          "trials": TOP_TRIALS}},
-            "versions": {"python": sys.version.split()[0],
-                         **{p: metadata.version(p) for p in ("optuna", "scikit-learn", "xgboost", "lightgbm",
-                                                             "catboost")}},
-            "models": results}
-    # Keep a record of every run, since a resumed run only trains the models that were missing.
-    path = OUT / "benchmark.json"
-    runs = json.loads(path.read_text()).get("runs", []) if path.exists() else []
+            "platform": sys.platform, "workers": workers, "threads_per_model": threads,
+            "gpu_models": list(GPU_MODELS) if gpu else [], "total_seconds": round(time.time() - started, 1),
+            "versions": _versions(), "models": results}
     trained = [n for n in results if n not in previous or n in recomputed]
-    # A run that only loads finished results trains nothing, so it adds no record.
-    info["runs"] = runs + ([{"cpu_threads": info["cpu_threads"], "gpu": info["gpu"], "platform": info["platform"],
-                             "workers": workers, "seconds": info["total_seconds"], "models_trained": trained}]
-                           if trained else [])
-    if info["runs"]:
-        info["total_seconds"] = info["runs"][-1]["seconds"]  # the duration of the last run that trained models
-    path.write_text(json.dumps(info, indent=1, default=str) + "\n")
-    return info
+    return _record(OUT / "benchmark.json", info, trained, workers)
 
 
-def load_results() -> tuple[dict, "pd.DataFrame"]:
-    """benchmark.json and all saved validation forecasts (one row per model and day)."""
+def experiment_jobs(tuned: dict) -> list[tuple[str, str, str]]:
+    """(variant name, kind, model) of every experiment on the tuned complex models of the benchmark."""
+    from lankagrid.models.weighting import SCHEMES
+
+    complex_models = sorted((n for n, m in tuned.items() if m.get("rank") == 3 and "params" in m),
+                            key=lambda n: COST_ORDER.index(n) if n in COST_ORDER else len(COST_ORDER))
+    jobs = [(weighted_name(n, s), s, n) for n in complex_models if n not in UNWEIGHTED for s in SCHEMES]
+    jobs += [(seed_bagged_name(n), "seeds", n) for n in complex_models if n in SEED_BAGGED]
+    jobs += [(top_trials_name(n), "trials", n) for n in complex_models if n not in NO_TOP_TRIALS]
+    return jobs
+
+
+def run_experiments(workers: int = 6, threads: int = 1, log: Callable[[str], None] | None = None,
+                    resume: bool = True, gpu: bool = True) -> dict:
+    """Refit the variants of the tuned complex models (rare day weighting, seed bagging and the mean of the best
+    tuning trials) in parallel. Reads the tuned models from reports/benchmark and saves the variants' forecasts
+    and experiments.json in reports/experiments. Resumes like run_benchmark."""
+    from lankagrid.models.candidates import GPU_MODELS
+    from lankagrid.models.weighting import SCHEMES
+
+    log = log or (lambda message: print(message, flush=True))
+    path = OUT / "benchmark.json"
+    if not path.exists():
+        raise RuntimeError("run the benchmark (notebook 05) before the experiments")
+    benchmark = json.loads(path.read_text())
+    tuned, budget = benchmark["models"], benchmark["protocol"]["trials_per_model"]
+    _prepare(threads, EXPERIMENTS)
+    jobs = experiment_jobs(tuned)
+    started = time.time()
+    results = {k: v for k, v in completed(budget, EXPERIMENTS).items() if k in {j[0] for j in jobs}} if resume else {}
+    previous = set(results)
+    for name in sorted(results):
+        log(f"{name:40s} loaded from a completed earlier run")
+    context = multiprocessing.get_context("spawn")
+    with context.Manager() as manager, ProcessPoolExecutor(max_workers=workers, mp_context=context) as pool:
+        progress = manager.Queue()
+        labels = {}
+        for label, kind, name in jobs:
+            if label in results:
+                continue
+            params, device = tuned[name]["params"], tuned[name].get("device", "cpu")
+            if kind in SCHEMES:
+                job = pool.submit(weighted, name, params, kind, budget, threads, device, progress)
+            else:
+                job = pool.submit(averaged, name, kind, params, budget, threads, device, progress)
+            labels[job] = label
+        _collect(labels, progress, results, log, started)
+
+    info = {"benchmark_dataset_sha256": benchmark["dataset_sha256"], "trial_budget": budget,
+            "cpu_threads": os.cpu_count(), "gpu": gpu_name() if gpu else None, "platform": sys.platform,
+            "workers": workers, "threads_per_model": threads, "gpu_models": list(GPU_MODELS) if gpu else [],
+            "total_seconds": round(time.time() - started, 1),
+            "rare_day_weighting": {"schemes": list(SCHEMES),
+                                   "models": sorted({n for _, k, n in jobs if k in SCHEMES})},
+            "averaging": {"seed_bagging": {"models": [n for _, k, n in jobs if k == "seeds"], "seeds": SEED_COUNT},
+                          "best_trials": {"models": [n for _, k, n in jobs if k == "trials"], "trials": TOP_TRIALS}},
+            "versions": _versions(), "models": results}
+    trained = [n for n in results if n not in previous]
+    return _record(EXPERIMENTS / "experiments.json", info, trained, workers)
+
+
+def load_results(out: Path = OUT, index: str = "benchmark.json") -> tuple[dict, "pd.DataFrame"]:
+    """The run file of a results folder and all its saved validation forecasts (one row per model and day)."""
     import pandas as pd
 
-    info = json.loads((OUT / "benchmark.json").read_text())
-    paths = [OUT / "forecasts" / f"{_slug(name)}.csv" for name in info["models"]]
+    info = json.loads((out / index).read_text())
+    paths = [out / "forecasts" / f"{_slug(name)}.csv" for name in info["models"]]
     forecasts = pd.concat(pd.read_csv(p, parse_dates=["date"], index_col="date") for p in paths)
     return info, forecasts
+
+
+def load_experiments() -> tuple[dict, "pd.DataFrame"]:
+    """experiments.json and the validation forecasts of every variant (notebook 06)."""
+    return load_results(EXPERIMENTS, "experiments.json")

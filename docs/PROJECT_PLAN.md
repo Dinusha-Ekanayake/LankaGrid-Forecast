@@ -100,7 +100,7 @@ Done. See `docs/DATA_PROVENANCE.md`, `docs/data_acquisition_log.md` and `reports
 - CV results: weekday mean MAE 2.425 GWh. Best simple model: ridge on the ratio target, MAE 1.461 GWh
   (MAPE 3.89%), better in every fold, p < 0.001.
 
-**Stage 3 (done): one benchmark of all models under one protocol** (`notebooks/05_model_benchmark.ipynb`,
+**Stage 3 (done): one benchmark of all models under one protocol** (`notebooks/05_model_training_and_selection.ipynb`,
 results in `reports/benchmark/`).
 - The final model is a complex classical machine learning model, selected by `evaluate.select_model` with
   `min_rank=3`. Rule based forecasts, ridge and the single decision tree are baselines only. No neural networks
