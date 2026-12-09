@@ -1,7 +1,16 @@
 name: Refresh PUCSL data
 on:
   schedule:
-    - cron: "17 3 * * *"
+    # Sri Lanka midnight is 18:30 UTC, when the previous day ends and its report can be fetched.
+    # The first run is 17 minutes later (00:17 in Colombo) so the new day is in the app at the start of the day.
+    # The later runs are retries, because GitHub can start a scheduled job late and PUCSL can publish late.
+    # A retry that finds nothing new changes nothing. Minutes are off the hour to avoid the busiest start times.
+    - cron: "47 18 * * *"  # 00:17 Colombo
+    - cron: "17 19 * * *"  # 00:47
+    - cron: "47 19 * * *"  # 01:17
+    - cron: "47 20 * * *"  # 02:17
+    - cron: "47 22 * * *"  # 04:17
+    - cron: "47 0 * * *"   # 06:17
   workflow_dispatch:
     inputs:
       mode:
