@@ -1,15 +1,15 @@
 {
   "schema_version": 1,
   "sha256": {
-    "lka_daily_generation.csv": "645b56bdc8cacab4341af1c24fb27e34782afb974fa299da0fc2db3053ab0116",
+    "lka_daily_generation.csv": "cd2cc0055bb4ab7a093c1a522418412c19e1d1c1760314993a93e667be7fadf9",
     "data_dictionary.csv": "9a7a0f4d2ecca9237051b66f21943f01757908ead4424d7056de9d5fcbd9b486"
   },
-  "release_id": "3b3f0881e6332a502edc5cbcc13ae82f2e33ecd18b0dab09d84245a457c3ca0e",
-  "provenance_sha256": "fefb2f583580d5dd4d5c495a064901a7aa6ce8ffaa7d52c9d4aade9ec4c55d39",
-  "rows": 4615,
-  "trusted_days": 4017,
+  "release_id": "ba19fa079a1ea8e22335452688225251b3fe8d393e06f2d75ba56fc968c85416",
+  "provenance_sha256": "fe572ae5b2586ad0e460c7521bc5ece5cb2778d0fddcaca559d2013018e31215",
+  "rows": 4616,
+  "trusted_days": 4018,
   "first_date": "2014-04-21",
-  "last_date": "2026-12-08",
-  "latest_trusted_date": "2026-12-08",
-  "created_utc": "2026-12-09T03:58:58+00:00"
+  "last_date": "2026-12-09",
+  "latest_trusted_date": "2026-12-09",
+  "created_utc": "2026-12-10T07:56:59+00:00"
 }
