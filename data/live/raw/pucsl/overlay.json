@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
   "processed_release_id": "af808d03c3ce430a23aaa7bdd0e50c1bdf7fa8177ffd661a1d6f8e4aa9ba7b5d",
-  "effective_raw_provenance_sha256": "ef3dfad5ddc9cc14c033ba75d9bc66d442ea1737777a422d1128e0a642f7bea4",
-  "persisted_raw_sha256": "cd7a58779274e5c2f065da2d4e854ec301b0800fe44849f918dc8b1f160bf071"
+  "effective_raw_provenance_sha256": "7dd463dcd34c3f8693f3e2d61c60c635c0d1b79ed0efe57bf9149c1fca177df8",
+  "persisted_raw_sha256": "00a0fc888cff252cc73277fe00195d9721f244388bb39c239b0f45eefce8eaf2"
 }
